@@ -47,6 +47,10 @@ logger = get_logger(__name__)
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
+from fastapi import Depends
+from psychohelp.models.users import User
+from psychohelp.dependencies.auth import get_current_user
+
 limiter = Limiter(key_func=get_remote_address)
 router = APIRouter(prefix="/users", tags=["users"])
 
