@@ -1,6 +1,7 @@
 from fastapi import HTTPException, APIRouter, Response, Request, Depends
 from starlette.status import (
     HTTP_200_OK,
+    HTTP_201_CREATED,
     HTTP_400_BAD_REQUEST,
     HTTP_401_UNAUTHORIZED,
     HTTP_403_FORBIDDEN,
@@ -88,6 +89,7 @@ async def get_appointments(
 @router.post(
     "/create",
     response_model=AppointmentBase,
+    status_code=HTTP_201_CREATED,
     summary="Создать запись на приём",
     description=(
         "Создаёт запись текущего пользователя на консультацию к психологу и возвращает её данные. "
@@ -275,6 +277,7 @@ async def get_reschedule_requests(
 @router.post(
     "/{id}/reschedule-requests",
     response_model=AppointmentRescheduleRequestResponse,
+    status_code=HTTP_201_CREATED,
     summary="Предложить перенос приёма",
     description=(
         "Создаёт запрос переноса с новым временем и дополнительными условиями, ожидающий "
