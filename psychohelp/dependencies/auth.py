@@ -5,7 +5,7 @@ from psychohelp.services.users.users import get_user_by_token
 from psychohelp.models.users import User
 from fastapi.security import APIKeyCookie
 
-cookie_scheme = APIKeyCookie(name="access_token")
+cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)
 
 def _unauthorized() -> HTTPException:
     return HTTPException(
@@ -14,7 +14,7 @@ def _unauthorized() -> HTTPException:
     )
 
 
-async def get_current_user(token: str = Depends(cookie_scheme)) -> User:
+async def get_current_user(token: str | None = Depends(cookie_scheme)) -> User:
     """Dependency для получения текущего пользователя из токена"""
     if not token:
         raise _unauthorized()
@@ -22,7 +22,10 @@ async def get_current_user(token: str = Depends(cookie_scheme)) -> User:
     try:
         user = await get_user_by_token(token)
     except (PyJWTError, KeyError, ValueError):
-        raise _unauthorized()
+        raise HTTPException(
+            status_code=HTTP_401_UNAUTHORIZED,
+            detail="Недействительный или просроченный токен",
+        )
 
     if user is None:
         raise _unauthorized()
