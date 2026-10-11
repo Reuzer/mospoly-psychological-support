@@ -157,16 +157,22 @@ async def login(request: Request, data: LoginRequest, response: Response) -> Use
     )
 
 
+class MessageResponse(BaseModel):
+    message: str
+
+
 @router.post(
     "/logout",
+    response_model=MessageResponse,
     summary="Выйти из аккаунта",
     description="Удаляет cookie access_token и refresh_token, в том числе после истечения access_token.",
 )
-async def logout(response: Response) -> Response:
-    response.status_code = HTTP_200_OK
-    response.delete_cookie("access_token", secure=False, samesite="Lax")
-    response.delete_cookie("refresh_token", secure=False, samesite="Lax")
-    return response
+async def logout(response: Response) -> MessageResponse:
+    response.delete_cookie("access_token", secure=True, httponly=True, samesite="Lax")
+    response.delete_cookie("refresh_token", secure=True, httponly=True, samesite="Lax")
+
+    return MessageResponse(message="Успешный выход из системы")
+
 
 @router.post(
     "/refresh",
