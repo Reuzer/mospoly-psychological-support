@@ -6,13 +6,15 @@ from starlette.status import (
     HTTP_201_CREATED,
     HTTP_401_UNAUTHORIZED,
     HTTP_404_NOT_FOUND,
-    HTTP_422_UNPROCESSABLE_ENTITY, HTTP_403_FORBIDDEN,
+    HTTP_422_UNPROCESSABLE_ENTITY,
+    HTTP_403_FORBIDDEN,
     HTTP_500_INTERNAL_SERVER_ERROR,
 )
 from pydantic import EmailStr, BaseModel
 
 from typing import Optional
 
+from psychohelp.schemas.errors import error_responses
 from psychohelp.config.logging import get_logger
 from psychohelp.services.users import users
 from psychohelp.models.users import User
@@ -47,16 +49,13 @@ logger = get_logger(__name__)
 from slowapi import Limiter
 from slowapi.util import get_remote_address
 
-from fastapi import Depends
-from psychohelp.models.users import User
-from psychohelp.dependencies.auth import get_current_user
-
 limiter = Limiter(key_func=get_remote_address)
 router = APIRouter(prefix="/users", tags=["users"])
 
 
 @router.get(
     "/user",
+    responses=error_responses(401),
     response_model=UserResponse,
     summary="Получить текущего пользователя",
     description=(
@@ -72,6 +71,7 @@ async def user_token(
 
 @router.get(
     "/user/{id}",
+    responses=error_responses(401, 403, 404),
     response_model=UserResponse | PsychologistPublicCard,
     summary="Получить пользователя по ID",
     description=(
@@ -111,6 +111,7 @@ async def user(
     "/register",
     response_model=UserResponse,
     status_code=HTTP_201_CREATED,
+    responses=error_responses(422),
     summary="Зарегистрировать пользователя",
     description=(
         "Создаёт пользователя, возвращает его профиль и устанавливает cookie access_token и "
@@ -124,7 +125,6 @@ async def register_users(user_data: UserCreateRequest, response: Response) -> Us
         set_refresh_token_in_cookie(response, refresh_token)
         response.status_code = HTTP_201_CREATED
     except ValueError as exc:
-        # todo: нельзя так исключение наружу отдавать
         raise HTTPException(status_code=HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
 
     return user
@@ -132,6 +132,7 @@ async def register_users(user_data: UserCreateRequest, response: Response) -> Us
 
 @router.post(
     "/login",
+    responses=error_responses(401, 429),
     response_model=UserResponse,
     summary="Войти в аккаунт",
     description=(
@@ -156,18 +157,23 @@ async def login(request: Request, data: LoginRequest, response: Response) -> Use
             status_code=HTTP_401_UNAUTHORIZED, detail="Неверные данные"
     )
 
-
 class MessageResponse(BaseModel):
     message: str
 
-
 @router.post(
     "/logout",
+    responses=error_responses(401),
     response_model=MessageResponse,
-    summary="Выйти из аккаунта",
+    summary="Выход из системы",
     description="Удаляет cookie access_token и refresh_token, в том числе после истечения access_token.",
 )
-async def logout(response: Response) -> MessageResponse:
+async def logout(request: Request, response: Response) -> MessageResponse:
+    token = request.cookies.get("access_token")
+    if token is None:
+        raise HTTPException(
+            status_code=HTTP_401_UNAUTHORIZED, detail="Пользователь не авторизован"
+        )
+
     response.delete_cookie("access_token", secure=True, httponly=True, samesite="Lax")
     response.delete_cookie("refresh_token", secure=True, httponly=True, samesite="Lax")
 
@@ -176,6 +182,7 @@ async def logout(response: Response) -> MessageResponse:
 
 @router.post(
     "/refresh",
+    responses=error_responses(401),
     response_model=UserResponse,
     summary="Обновить токен доступа",
     description=(
@@ -208,6 +215,7 @@ async def refresh_token(request: Request, response: Response) -> UserResponse:
 
 @router.post(
     "/password-reset/request",
+    responses=error_responses(429, 500),
     status_code=HTTP_200_OK,
     summary="Запросить восстановление пароля",
     description=(
@@ -233,6 +241,7 @@ async def request_password_reset_email(
 
 @router.post(
     "/password-reset/confirm",
+    responses=error_responses(400, 429),
     status_code=HTTP_200_OK,
     summary="Восстановить пароль по ссылке",
     description=(
@@ -257,6 +266,7 @@ async def confirm_password_reset(
 
 @router.put(
     "/me",
+    responses=error_responses(401, 403, 404, 500),
     response_model=UserResponse,
     summary="Обновить свой профиль",
     description=(
@@ -303,11 +313,14 @@ async def update_my_profile(
 
     return UserResponse.model_validate(updated_user)
 
+
 class UserStatusResponse(BaseModel):
     status: Optional[str] = None
 
+
 @router.get(
     "/me/status",
+    responses=error_responses(401),
     response_model=UserStatusResponse,
     summary="Получить статус обучающегося",
     description="Возвращает статус текущего пользователя в университете. Требуется авторизация.",
@@ -325,6 +338,7 @@ async def get_my_status(
 
 @router.put(
     "/{user_id}",
+    responses=error_responses(401, 403, 404),
     response_model=UserResponse,
     summary="Обновить профиль пользователя",
     description=(
@@ -352,7 +366,7 @@ async def update_user_by_id(
             current_user_id=current_user.id,
             target_user_id=user_id,
             data=data,
-            is_admin=True  # предполагаем, что админ
+            is_admin=True
         )
     except UserNotFound:
         raise HTTPException(
@@ -378,6 +392,7 @@ async def update_user_by_id(
 
 @router.post(
     "/me/password",
+    responses=error_responses(400, 401, 404),
     status_code=HTTP_200_OK,
     summary="Изменить свой пароль",
     description=(

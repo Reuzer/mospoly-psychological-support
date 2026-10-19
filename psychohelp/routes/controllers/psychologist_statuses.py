@@ -9,6 +9,7 @@ from starlette.status import (
     HTTP_404_NOT_FOUND,
 )
 
+from psychohelp.schemas.errors import error_responses
 from psychohelp.models.users import User
 from psychohelp.dependencies.auth import get_current_user
 from psychohelp.services.rbac.permissions import user_has_permission
@@ -43,6 +44,7 @@ router = APIRouter(
 
 @router.post(
     "/{user_id}/statuses",
+    responses=error_responses(400, 401, 403, 404),
     response_model=PsychologistStatusResponse,
     status_code=HTTP_201_CREATED,
     summary="Установить статус психолога",
@@ -99,6 +101,7 @@ async def set_psychologist_status(
 
 @router.delete(
     "/{user_id}/statuses/{status_id}",
+    responses=error_responses(401, 403, 404),
     summary="Удалить статус психолога",
     description=(
         "Удаляет статус по status_id для психолога с указанным user_id. Требуется право "
@@ -140,6 +143,7 @@ async def delete_psychologist_status(
 
 @router.get(
     "/{user_id}/statuses",
+    responses=error_responses(401, 403, 404),
     response_model=list[PsychologistStatusResponse],
     summary="Получить статусы психолога",
     description=(
@@ -174,6 +178,7 @@ async def get_psychologist_statuses(
 
 @router.get(
     "/{user_id}/statuses/current",
+    responses=error_responses(403),
     response_model=CurrentStatusInfoResponse,
     summary="Получить текущий статус психолога",
     description=(

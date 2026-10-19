@@ -8,6 +8,7 @@ from starlette.status import (
     HTTP_403_FORBIDDEN
 )
 
+from psychohelp.schemas.errors import error_responses
 from psychohelp.config.logging import get_logger
 from psychohelp.repositories.rbac.rbac import (
     assign_role_to_user,
@@ -33,6 +34,7 @@ def _has_role(user, role_code: RoleCode) -> bool:
 
 @router.post(
     "/{user_id}/assign",
+    responses=error_responses(401, 403, 404, 500),
     summary="Назначить роль пользователю",
     description=(
         "Назначает указанную роль пользователю по его ID. Доступно только администратору; если "
@@ -71,6 +73,7 @@ async def assign_role(
 
 @router.post(
     "/{user_id}/remove",
+    responses=error_responses(401, 403, 404, 500),
     summary="Снять роль с пользователя",
     description=(
         "Снимает указанную роль с пользователя по его ID и возвращает сообщение о результате. "

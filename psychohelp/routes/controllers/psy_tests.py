@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from starlette.status import HTTP_201_CREATED, HTTP_403_FORBIDDEN, HTTP_404_NOT_FOUND
 
+from psychohelp.schemas.errors import error_responses
 from psychohelp.config.logging import get_logger
 from psychohelp.constants.rbac import PermissionCode
 from psychohelp.dependencies.auth import get_current_user
@@ -39,6 +40,7 @@ async def get_psy_test_list(
 
 @router.get(
     "/{psy_test_id}",
+    responses=error_responses(404),
     response_model=PsyTestResponse,
     summary="Получить психологический тест по ID",
     description=(
@@ -55,6 +57,7 @@ async def get_psy_test(psy_test_id: UUID) -> PsyTestResponse:
 
 @router.post(
     "/",
+    responses=error_responses(401, 403),
     response_model=PsyTestResponse,
     status_code=HTTP_201_CREATED,
     summary="Создать психологический тест",
@@ -75,6 +78,7 @@ async def create_psy_test(
 
 @router.put(
     "/{psy_test_id}",
+    responses=error_responses(401, 403, 404),
     response_model=PsyTestResponse,
     summary="Обновить психологический тест",
     description=(
@@ -99,6 +103,7 @@ async def update_psy_test(
 
 @router.delete(
     "/{psy_test_id}",
+    responses=error_responses(401, 403, 404),
     summary="Удалить психологический тест",
     description=(
         "Удаляет психологический тест по его идентификатору и возвращает сообщение об удалении. "

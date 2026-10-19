@@ -9,6 +9,7 @@ from starlette.status import (
     HTTP_500_INTERNAL_SERVER_ERROR,
 )
 
+from psychohelp.schemas.errors import error_responses
 from psychohelp.config.logging import get_logger
 from psychohelp.services.psychologists import (
     get_psychologist_by_id,
@@ -41,6 +42,7 @@ router = APIRouter(prefix="/therapists", tags=["therapists"])
 
 @router.get(
     "/{psychologist_id}",
+    responses=error_responses(404),
     response_model=PsychologistResponse,
     summary="Получить психолога по ID",
     description=(
@@ -82,6 +84,7 @@ async def get_psychologists(
 
 @router.post(
     "/",
+    responses=error_responses(400, 401, 403, 404, 500),
     response_model=PsychologistResponse,
     status_code=HTTP_201_CREATED,
     summary="Создать профиль психолога",
@@ -129,6 +132,7 @@ async def create_psychologist_endpoint(
 
 @router.delete(
     "/{psychologist_id}",
+    responses=error_responses(401, 403, 404),
     summary="Удалить профиль психолога",
     description=(
         "Удаляет профиль психолога по его идентификатору и возвращает сообщение об удалении. "

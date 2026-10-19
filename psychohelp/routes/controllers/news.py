@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from starlette.status import HTTP_201_CREATED, HTTP_403_FORBIDDEN, HTTP_404_NOT_FOUND
 
+from psychohelp.schemas.errors import error_responses
 from psychohelp.config.logging import get_logger
 from psychohelp.constants.rbac import RoleCode
 from psychohelp.dependencies.auth import get_current_user
@@ -50,6 +51,7 @@ async def get_news_list(
 
 @router.get(
     "/{news_id}",
+    responses=error_responses(404),
     response_model=NewsResponse,
     summary="Получить новость по ID",
     description=(
@@ -66,6 +68,7 @@ async def get_news(news_id: UUID) -> NewsResponse:
 
 @router.post(
     "/",
+    responses=error_responses(401, 403),
     response_model=NewsResponse,
     status_code=HTTP_201_CREATED,
     summary="Создать новость",
@@ -86,6 +89,7 @@ async def create_news(
 
 @router.put(
     "/{news_id}",
+    responses=error_responses(401, 403, 404),
     response_model=NewsResponse,
     summary="Обновить новость",
     description=(
@@ -108,6 +112,7 @@ async def update_news(
 
 @router.delete(
     "/{news_id}",
+    responses=error_responses(401, 403, 404),
     summary="Удалить новость",
     description=(
         "Удаляет новость по её идентификатору и возвращает сообщение об удалении. Доступно только "

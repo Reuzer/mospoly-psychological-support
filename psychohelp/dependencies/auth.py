@@ -1,11 +1,16 @@
-from fastapi import Depends, Request, HTTPException
+from fastapi import HTTPException, Security
+from fastapi.security import APIKeyCookie
 from jwt.exceptions import PyJWTError
 from starlette.status import HTTP_401_UNAUTHORIZED
-from psychohelp.services.users.users import get_user_by_token
-from psychohelp.models.users import User
-from fastapi.security import APIKeyCookie
 
-cookie_scheme = APIKeyCookie(name="access_token", auto_error=False)
+from psychohelp.models.users import User
+from psychohelp.services.users.users import get_user_by_token
+
+access_token_cookie = APIKeyCookie(
+    name="access_token", scheme_name="cookieAuth", auto_error=False,
+    description="JWT авторизованного пользователя в cookie access_token",
+)
+
 
 def _unauthorized() -> HTTPException:
     return HTTPException(
@@ -14,14 +19,16 @@ def _unauthorized() -> HTTPException:
     )
 
 
-async def get_current_user(token: str | None = Depends(cookie_scheme)) -> User:
+async def get_current_user(
+    access_token: str | None = Security(access_token_cookie),
+) -> User:
     """Dependency для получения текущего пользователя из токена"""
-    if not token:
+    if not access_token:
         raise _unauthorized()
 
     try:
-        user = await get_user_by_token(token)
-    except (PyJWTError, KeyError, ValueError):
+        user = await get_user_by_token(access_token)
+    except (PyJWTError, KeyError, ValueError, TypeError):
         raise HTTPException(
             status_code=HTTP_401_UNAUTHORIZED,
             detail="Недействительный или просроченный токен",
@@ -33,18 +40,14 @@ async def get_current_user(token: str | None = Depends(cookie_scheme)) -> User:
     return user
 
 
-async def get_optional_user(request: Request) -> User | None:
+async def get_optional_user(
+    access_token: str | None = Security(access_token_cookie),
+) -> User | None:
     """Dependency для опционального получения пользователя (если токен есть)"""
-    token = request.cookies.get("access_token")
-    if not token:
+    if not access_token:
         return None
 
     try:
-        user = await get_user_by_token(token)
-    except (PyJWTError, KeyError, ValueError):
-        raise _unauthorized()
-
-    if user is None:
-        raise _unauthorized()
-
-    return user
+        return await get_user_by_token(access_token)
+    except (PyJWTError, KeyError, ValueError, TypeError):
+        return None

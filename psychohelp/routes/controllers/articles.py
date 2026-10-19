@@ -3,6 +3,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, HTTPException, Query
 from starlette.status import HTTP_201_CREATED, HTTP_404_NOT_FOUND
 
+from psychohelp.schemas.errors import error_responses
 from psychohelp.config.logging import get_logger
 from psychohelp.constants.rbac import PermissionCode
 from psychohelp.dependencies.auth import get_current_user
@@ -39,6 +40,7 @@ async def get_articles(
 
 @router.get(
     "/{article_id}",
+    responses=error_responses(404),
     response_model=ArticleResponse,
     summary="Получить статью по ID",
     description=(
@@ -55,6 +57,7 @@ async def get_article(article_id: UUID) -> ArticleResponse:
 
 @router.post(
     "/",
+    responses=error_responses(401, 403),
     response_model=ArticleResponse,
     status_code=HTTP_201_CREATED,
     summary="Создать статью",
@@ -75,6 +78,7 @@ async def create_article(
 
 @router.put(
     "/{article_id}",
+    responses=error_responses(401, 403, 404),
     response_model=ArticleResponse,
     summary="Обновить статью",
     description=(
@@ -99,6 +103,7 @@ async def update_article(
 
 @router.delete(
     "/{article_id}",
+    responses=error_responses(401, 403, 404),
     summary="Удалить статью",
     description=(
         "Удаляет статью по её идентификатору и возвращает сообщение об удалении. Требуется "
