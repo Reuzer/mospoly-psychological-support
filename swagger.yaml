@@ -11,7 +11,8 @@
         "tags": [
           "users"
         ],
-        "summary": "User Token",
+        "summary": "Получить текущего пользователя",
+        "description": "Возвращает профиль пользователя, определённого по access_token в cookie. Требуется авторизация.",
         "operationId": "user_token_users_user_get",
         "responses": {
           "200": {
@@ -50,8 +51,8 @@
         "tags": [
           "users"
         ],
-        "summary": "User",
-        "description": "Полный профиль — самому пользователю или сотруднику с users.view_all.\nОстальным доступна только публичная карточка психолога.",
+        "summary": "Получить пользователя по ID",
+        "description": "Полный профиль доступен самому пользователю и сотрудникам с правом users.view_all. Остальным доступна публичная карточка психолога.",
         "operationId": "user_users_user__id__get",
         "security": [
           {
@@ -146,7 +147,8 @@
         "tags": [
           "users"
         ],
-        "summary": "Register Users",
+        "summary": "Зарегистрировать пользователя",
+        "description": "Создаёт пользователя, возвращает его профиль и устанавливает cookie access_token и refresh_token для авторизации.",
         "operationId": "register_users_users_register_post",
         "requestBody": {
           "content": {
@@ -190,7 +192,8 @@
         "tags": [
           "users"
         ],
-        "summary": "Login",
+        "summary": "Войти в аккаунт",
+        "description": "Проверяет email и пароль, возвращает профиль пользователя и устанавливает cookie access_token и refresh_token. Допускается не более пяти запросов в минуту с одного IP.",
         "operationId": "login_users_login_post",
         "requestBody": {
           "content": {
@@ -258,6 +261,7 @@
           "users"
         ],
         "summary": "Выход из системы",
+        "description": "Удаляет cookie access_token и refresh_token, в том числе после истечения access_token.",
         "operationId": "logout_users_logout_post",
         "responses": {
           "200": {
@@ -278,7 +282,8 @@
         "tags": [
           "users"
         ],
-        "summary": "Refresh Token",
+        "summary": "Обновить токен доступа",
+        "description": "Обновляет cookie access_token по refresh_token из cookie и возвращает профиль пользователя.",
         "operationId": "refresh_token_users_refresh_post",
         "responses": {
           "200": {
@@ -312,7 +317,8 @@
         "tags": [
           "users"
         ],
-        "summary": "Request Password Reset Email",
+        "summary": "Запросить восстановление пароля",
+        "description": "Отправляет письмо со ссылкой восстановления, если пользователь с указанным email существует. Ответ не раскрывает наличие аккаунта; допускается не более пяти запросов в минуту с одного IP.",
         "operationId": "request_password_reset_email_users_password_reset_request_post",
         "requestBody": {
           "content": {
@@ -383,7 +389,8 @@
         "tags": [
           "users"
         ],
-        "summary": "Confirm Password Reset",
+        "summary": "Восстановить пароль по ссылке",
+        "description": "Устанавливает новый пароль по действующему одноразовому токену из письма. Допускается не более десяти запросов в минуту с одного IP.",
         "operationId": "confirm_password_reset_users_password_reset_confirm_post",
         "requestBody": {
           "content": {
@@ -454,8 +461,8 @@
         "tags": [
           "users"
         ],
-        "summary": "Update My Profile",
-        "description": "Обновление своего профиля (требуется авторизация)",
+        "summary": "Обновить свой профиль",
+        "description": "Обновляет профиль текущего пользователя по переданным данным и возвращает результат. Требуется авторизация через cookie access_token.",
         "operationId": "update_my_profile_users_me_put",
         "requestBody": {
           "content": {
@@ -554,6 +561,7 @@
           "users"
         ],
         "summary": "Получить статус обучающегося",
+        "description": "Возвращает статус текущего пользователя в университете. Требуется авторизация.",
         "operationId": "get_my_status_users_me_status_get",
         "responses": {
           "200": {
@@ -681,8 +689,8 @@
         "tags": [
           "users"
         ],
-        "summary": "Update User By Id",
-        "description": "Обновление профиля любого пользователя (только для администраторов)",
+        "summary": "Обновить профиль пользователя",
+        "description": "Обновляет профиль пользователя по указанному ID и возвращает результат. Доступно только авторизованному администратору.",
         "operationId": "update_user_by_id_users__user_id__put",
         "security": [
           {
@@ -779,8 +787,8 @@
         "tags": [
           "users"
         ],
-        "summary": "Change My Password",
-        "description": "Смена пароля текущего пользователя",
+        "summary": "Изменить свой пароль",
+        "description": "Проверяет текущий пароль и устанавливает новый пароль для авторизованного пользователя. Возвращает сообщение об успешной смене пароля.",
         "operationId": "change_my_password_users_me_password_post",
         "requestBody": {
           "content": {
@@ -867,8 +875,8 @@
         "tags": [
           "appointments"
         ],
-        "summary": "Get Appointments",
-        "description": "Возвращает страницу записей по убыванию времени приёма.",
+        "summary": "Получить список записей на приём",
+        "description": "Возвращает страницу записей пользователя как пациента или психолога, от новых к старым. Параметры skip и take задают смещение и размер страницы. Если user_id не указан, возвращает записи текущего пользователя. Для просмотра записей другого пользователя требуется административный доступ.",
         "operationId": "get_appointments_appointments__get",
         "security": [
           {
@@ -980,7 +988,8 @@
         "tags": [
           "appointments"
         ],
-        "summary": "Create Appointment",
+        "summary": "Создать запись на приём",
+        "description": "Создаёт запись текущего пользователя на консультацию к психологу и возвращает её данные. Требуется право создания собственных записей; время приёма не может быть в прошлом.",
         "operationId": "create_appointment_appointments_create_post",
         "requestBody": {
           "content": {
@@ -1091,7 +1100,8 @@
         "tags": [
           "appointments"
         ],
-        "summary": "Get Appointment",
+        "summary": "Получить запись на приём по ID",
+        "description": "Возвращает данные записи на приём, включая пациента и психолога. Доступна участнику приёма с правом просмотра собственных записей.",
         "operationId": "get_appointment_appointments__id__get",
         "security": [
           {
@@ -1179,7 +1189,7 @@
           "appointments"
         ],
         "summary": "Изменить или очистить экстренный контакт",
-        "description": "Участники могут менять контакт в awaiting-записи; null очищает поле.",
+        "description": "Изменяет экстренный контакт в записи со статусом awaiting. Доступно пациенту и назначенному психологу; null или пустая строка очищает контакт.",
         "operationId": "update_emergency_contact_endpoint_appointments__id__emergency_contact_patch",
         "security": [
           {
@@ -1276,8 +1286,8 @@
         "tags": [
           "appointments"
         ],
-        "summary": "Cancel Appointment",
-        "description": "Отменить запись на прием (для пациента)",
+        "summary": "Отменить запись на приём",
+        "description": "Отменяет ожидающую запись на приём и сохраняет причину отмены. Требуется право отмены собственных записей. Пациент может отменить свою запись, а назначенный психолог может сделать это в экстренной ситуации с is_emergency=true.",
         "operationId": "cancel_appointment_appointments__id__cancel_put",
         "security": [
           {
@@ -1475,7 +1485,8 @@
         "tags": [
           "appointments"
         ],
-        "summary": "Get Reschedule Requests",
+        "summary": "Получить историю запросов переноса",
+        "description": "Возвращает запросы переноса указанной записи от новых к старым. Доступно участнику приёма с правом просмотра собственных записей.",
         "operationId": "get_reschedule_requests_appointments__id__reschedule_requests_get",
         "security": [
           {
@@ -1564,7 +1575,8 @@
         "tags": [
           "appointments"
         ],
-        "summary": "Request Reschedule",
+        "summary": "Предложить перенос приёма",
+        "description": "Создаёт запрос переноса с новым временем и дополнительными условиями, ожидающий подтверждения пациента. Доступно назначенному психологу с правом переноса записей.",
         "operationId": "request_reschedule_appointments__id__reschedule_requests_post",
         "security": [
           {
@@ -1687,7 +1699,8 @@
         "tags": [
           "appointments"
         ],
-        "summary": "Confirm Reschedule",
+        "summary": "Подтвердить перенос приёма",
+        "description": "Подтверждает ожидающий ответа запрос переноса и применяет новые условия к записи. Доступно пациенту этой записи с правом подтверждения собственных записей.",
         "operationId": "confirm_reschedule_appointments_reschedule_requests__request_id__confirm_post",
         "security": [
           {
@@ -1787,7 +1800,8 @@
         "tags": [
           "appointments"
         ],
-        "summary": "Cancel Reschedule",
+        "summary": "Отклонить перенос и отменить приём",
+        "description": "Отклоняет запрос переноса и отменяет связанную запись на приём, сохраняя причину из rejection_comment. Доступно пациенту с правом подтверждения собственных записей.",
         "operationId": "cancel_reschedule_appointments_reschedule_requests__request_id__cancel_post",
         "security": [
           {
@@ -1884,7 +1898,8 @@
         "tags": [
           "appointments"
         ],
-        "summary": "Reject Reschedule",
+        "summary": "Отклонить перенос и отменить приём (устаревший метод)",
+        "description": "Устаревший вариант метода отмены: отклоняет перенос и отменяет связанную запись на приём. Используйте POST /appointments/reschedule-requests/{request_id}/cancel.",
         "operationId": "reject_reschedule_appointments_reschedule_requests__request_id__reject_post",
         "deprecated": true,
         "security": [
@@ -1983,7 +1998,7 @@
           "appointments"
         ],
         "summary": "Завершить прием и сохранить комментарии",
-        "description": "Завершает запись на прием (переводит в статус Done).\nДоступно только психологу, который вел этот прием.\nСохраняет комментарий пациенту и внутренний комментарий психологам.",
+        "description": "Переводит ожидающую запись в статус done, сохраняет комментарий пациенту и внутренний комментарий психологам. Доступно только назначенному психологу.",
         "operationId": "complete_appointment_endpoint_appointments__id__done_put",
         "security": [
           {
@@ -2080,7 +2095,8 @@
         "tags": [
           "reviews"
         ],
-        "summary": "Get Review",
+        "summary": "Получить отзыв по ID",
+        "description": "Возвращает данные отзыва по его идентификатору. Авторизация не требуется; если отзыв не найден, возвращает 404.",
         "operationId": "get_review_reviews__review_id__get",
         "parameters": [
           {
@@ -2136,8 +2152,8 @@
         "tags": [
           "roles"
         ],
-        "summary": "Assign Role",
-        "description": "Назначить роль пользователю",
+        "summary": "Назначить роль пользователю",
+        "description": "Назначает указанную роль пользователю по его ID. Доступно только администратору; если роль уже назначена, сообщает об этом без повторного назначения.",
         "operationId": "assign_role_roles__user_id__assign_post",
         "security": [
           {
@@ -2251,8 +2267,8 @@
         "tags": [
           "roles"
         ],
-        "summary": "Remove Role",
-        "description": "Убрать роль у пользователя",
+        "summary": "Снять роль с пользователя",
+        "description": "Снимает указанную роль с пользователя по его ID и возвращает сообщение о результате. Доступно только администратору.",
         "operationId": "remove_role_roles__user_id__remove_post",
         "security": [
           {
@@ -2361,13 +2377,163 @@
         }
       }
     },
+    "/therapists/me": {
+      "get": {
+        "tags": [
+          "therapists"
+        ],
+        "summary": "Get Own Psychologist",
+        "description": "Получить собственный профессиональный профиль.",
+        "operationId": "get_own_psychologist_therapists_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PsychologistResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Пользователь не авторизован или токен недействителен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "detail": "Пользователь не авторизован или токен недействителен"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав для выполнения операции",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "detail": "Недостаточно прав для выполнения операции"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запрашиваемый объект не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "detail": "Запрашиваемый объект не найден"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      },
+      "patch": {
+        "tags": [
+          "therapists"
+        ],
+        "summary": "Patch Own Psychologist",
+        "description": "Обновить переданные поля собственного профессионального профиля.",
+        "operationId": "patch_own_psychologist_therapists_me_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PsychologistUpdateRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PsychologistResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Пользователь не авторизован или токен недействителен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "detail": "Пользователь не авторизован или токен недействителен"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав для выполнения операции",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "detail": "Недостаточно прав для выполнения операции"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запрашиваемый объект не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "detail": "Запрашиваемый объект не найден"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ]
+      }
+    },
     "/therapists/{psychologist_id}": {
       "get": {
         "tags": [
           "therapists"
         ],
-        "summary": "Get Psychologist",
-        "description": "Получить информацию о конкретном психологе по ID",
+        "summary": "Получить психолога по ID",
+        "description": "Возвращает профиль психолога и связанные данные пользователя по ID профиля психолога. Авторизация не требуется.",
         "operationId": "get_psychologist_therapists__psychologist_id__get",
         "parameters": [
           {
@@ -2421,7 +2587,8 @@
         "tags": [
           "therapists"
         ],
-        "summary": "Delete Psychologist Endpoint",
+        "summary": "Удалить профиль психолога",
+        "description": "Удаляет профиль психолога по его идентификатору и возвращает сообщение об удалении. Требуется авторизация и право управления психологами.",
         "operationId": "delete_psychologist_endpoint_therapists__psychologist_id__delete",
         "security": [
           {
@@ -2512,8 +2679,8 @@
         "tags": [
           "therapists"
         ],
-        "summary": "Get Psychologists",
-        "description": "Получить список всех психологов с пагинацией",
+        "summary": "Получить список психологов",
+        "description": "Возвращает профили психологов с пагинацией: skip задаёт число пропускаемых записей, take — размер выборки. Авторизация не требуется.",
         "operationId": "get_psychologists_therapists__get",
         "parameters": [
           {
@@ -2575,7 +2742,8 @@
         "tags": [
           "therapists"
         ],
-        "summary": "Create Psychologist Endpoint",
+        "summary": "Создать профиль психолога",
+        "description": "Создаёт профиль психолога для указанного пользователя. Доступно пользователю с правом управления психологами либо психологу, создающему собственный профиль.",
         "operationId": "create_psychologist_endpoint_therapists__post",
         "security": [
           {
@@ -2687,6 +2855,7 @@
           "therapists"
         ],
         "summary": "Доступные временные слоты психолога",
+        "description": "Возвращает варианты времени консультации на указанную дату или на ближайшие три дня, начиная с завтра. Можно выбрать длительность 60 или 90 минут; авторизация не требуется.",
         "operationId": "get_psychologist_schedule_therapists__id__schedule_get",
         "parameters": [
           {
@@ -2933,8 +3102,8 @@
         "tags": [
           "images"
         ],
-        "summary": "Get Dynamic Image",
-        "description": "Получить изображение по имени файла.",
+        "summary": "Получить изображение",
+        "description": "Возвращает файл изображения по имени из настроенного каталога изображений. Допускаются только поддерживаемые расширения; если файл не найден, возвращает 404.",
         "operationId": "get_dynamic_image_image__filename__get",
         "parameters": [
           {
@@ -3016,7 +3185,8 @@
         "tags": [
           "articles"
         ],
-        "summary": "Get Articles",
+        "summary": "Получить список статей",
+        "description": "Возвращает список статей с пагинацией: skip задаёт число пропускаемых записей, take — размер выборки. Авторизация не требуется.",
         "operationId": "get_articles_articles__get",
         "parameters": [
           {
@@ -3078,7 +3248,8 @@
         "tags": [
           "articles"
         ],
-        "summary": "Create Article",
+        "summary": "Создать статью",
+        "description": "Создаёт статью из переданных данных и возвращает её. Требуется авторизация и право создания статей.",
         "operationId": "create_article_articles__post",
         "security": [
           {
@@ -3150,7 +3321,8 @@
         "tags": [
           "articles"
         ],
-        "summary": "Get Article",
+        "summary": "Получить статью по ID",
+        "description": "Возвращает данные статьи по её идентификатору. Авторизация не требуется; если статья не найдена, возвращает 404.",
         "operationId": "get_article_articles__article_id__get",
         "parameters": [
           {
@@ -3204,7 +3376,8 @@
         "tags": [
           "articles"
         ],
-        "summary": "Update Article",
+        "summary": "Обновить статью",
+        "description": "Обновляет данные статьи по её идентификатору и возвращает результат. Требуется авторизация и право редактирования статей.",
         "operationId": "update_article_articles__article_id__put",
         "security": [
           {
@@ -3299,7 +3472,8 @@
         "tags": [
           "articles"
         ],
-        "summary": "Delete Article",
+        "summary": "Удалить статью",
+        "description": "Удаляет статью по её идентификатору и возвращает сообщение об удалении. Требуется авторизация и право удаления статей.",
         "operationId": "delete_article_articles__article_id__delete",
         "security": [
           {
@@ -3625,7 +3799,8 @@
         "tags": [
           "news"
         ],
-        "summary": "Get News List",
+        "summary": "Получить список новостей",
+        "description": "Возвращает список новостей с пагинацией: skip задаёт число пропускаемых записей, take — размер выборки. Авторизация не требуется.",
         "operationId": "get_news_list_news__get",
         "parameters": [
           {
@@ -3687,7 +3862,8 @@
         "tags": [
           "news"
         ],
-        "summary": "Create News",
+        "summary": "Создать новость",
+        "description": "Создаёт новость из переданных данных и возвращает её. Доступно только авторизованному администратору.",
         "operationId": "create_news_news__post",
         "security": [
           {
@@ -3759,7 +3935,8 @@
         "tags": [
           "news"
         ],
-        "summary": "Get News",
+        "summary": "Получить новость по ID",
+        "description": "Возвращает данные новости по её идентификатору. Авторизация не требуется; если новость не найдена, возвращает 404.",
         "operationId": "get_news_news__news_id__get",
         "parameters": [
           {
@@ -3813,7 +3990,8 @@
         "tags": [
           "news"
         ],
-        "summary": "Update News",
+        "summary": "Обновить новость",
+        "description": "Обновляет данные новости по её идентификатору и возвращает результат. Доступно только авторизованному администратору.",
         "operationId": "update_news_news__news_id__put",
         "security": [
           {
@@ -3908,7 +4086,8 @@
         "tags": [
           "news"
         ],
-        "summary": "Delete News",
+        "summary": "Удалить новость",
+        "description": "Удаляет новость по её идентификатору и возвращает сообщение об удалении. Доступно только авторизованному администратору.",
         "operationId": "delete_news_news__news_id__delete",
         "security": [
           {
@@ -4234,7 +4413,8 @@
         "tags": [
           "psy-tests"
         ],
-        "summary": "Get Psy Test List",
+        "summary": "Получить список психологических тестов",
+        "description": "Возвращает список психологических тестов и количество вопросов в каждом. Параметры skip и take задают смещение и размер страницы. Авторизация не требуется.",
         "operationId": "get_psy_test_list_psy_tests__get",
         "parameters": [
           {
@@ -4273,7 +4453,7 @@
                 "schema": {
                   "type": "array",
                   "items": {
-                    "$ref": "#/components/schemas/PsyTestResponse"
+                    "$ref": "#/components/schemas/PsyTestListItem"
                   },
                   "title": "Response Get Psy Test List Psy Tests  Get"
                 }
@@ -4296,7 +4476,8 @@
         "tags": [
           "psy-tests"
         ],
-        "summary": "Create Psy Test",
+        "summary": "Создать психологический тест",
+        "description": "Создаёт психологический тест и возвращает его данные. Для медицинского теста требуется роль психолога или администратора, для остальных тестов требуется право tests.create.",
         "operationId": "create_psy_test_psy_tests__post",
         "security": [
           {
@@ -4368,7 +4549,8 @@
         "tags": [
           "psy-tests"
         ],
-        "summary": "Get Psy Test",
+        "summary": "Получить психологический тест по ID",
+        "description": "Возвращает название, описание и тип психологического теста по его идентификатору. Авторизация не требуется; если тест не найден, возвращает 404.",
         "operationId": "get_psy_test_psy_tests__psy_test_id__get",
         "parameters": [
           {
@@ -4422,7 +4604,8 @@
         "tags": [
           "psy-tests"
         ],
-        "summary": "Update Psy Test",
+        "summary": "Обновить психологический тест",
+        "description": "Обновляет переданные поля психологического теста. Значение null очищает фотографию, ссылку и предполагаемую длительность. Для медицинского теста требуется роль психолога или администратора, для остальных тестов требуется право tests.edit.",
         "operationId": "update_psy_test_psy_tests__psy_test_id__put",
         "security": [
           {
@@ -4530,7 +4713,8 @@
         "tags": [
           "psy-tests"
         ],
-        "summary": "Delete Psy Test",
+        "summary": "Удалить психологический тест",
+        "description": "Удаляет психологический тест по его идентификатору и возвращает сообщение об удалении. Для медицинского теста требуется роль психолога или администратора, для остальных тестов требуется право tests.delete.",
         "operationId": "delete_psy_test_psy_tests__psy_test_id__delete",
         "security": [
           {
@@ -4923,119 +5107,6 @@
               "application/json": {
                 "example": {
                   "detail": "Запрашиваемый объект не найден"
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "psy-tests"
-        ],
-        "summary": "Replace Medical Test Questions",
-        "description": "Заменяет список вопросов до первого прохождения.",
-        "operationId": "replace_medical_test_questions_psy_tests__psy_test_id__questions_put",
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "psy_test_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "format": "uuid",
-              "title": "Psy Test Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/PsyTestQuestionsRequest"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/PsyTestQuestionResponse"
-                  },
-                  "title": "Response Replace Medical Test Questions Psy Tests  Psy Test Id  Questions Put"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Пользователь не авторизован или токен недействителен",
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Пользователь не авторизован или токен недействителен"
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Недостаточно прав для выполнения операции",
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Недостаточно прав для выполнения операции"
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Запрашиваемый объект не найден",
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Запрашиваемый объект не найден"
-                },
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                }
-              }
-            }
-          },
-          "409": {
-            "description": "Конфликт состояния или версии объекта",
-            "content": {
-              "application/json": {
-                "example": {
-                  "detail": "Конфликт состояния или версии объекта"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
@@ -5543,7 +5614,7 @@
           "psy-tests"
         ],
         "summary": "Save Medical Test Answer",
-        "description": "Сохраняет один ответ. Последний ответ завершает прохождение.",
+        "description": "Сохраняет ответ на следующий вопрос или изменяет уже сохранённый ответ до завершения теста.",
         "operationId": "save_medical_test_answer_psy_tests__psy_test_id__attempts__attempt_id__answers__question_id__put",
         "security": [
           {
@@ -5684,8 +5755,8 @@
         "tags": [
           "therapists Statuses"
         ],
-        "summary": "Set Psychologist Status",
-        "description": "Устанавливает статус психолога на указанный период.",
+        "summary": "Установить статус психолога",
+        "description": "Устанавливает статус психолога на указанный период и возвращает его данные. user_id — ID пользователя психолога; требуется право управления психологами или редактирования собственного профиля.",
         "operationId": "set_psychologist_status_therapists__user_id__statuses_post",
         "security": [
           {
@@ -5793,8 +5864,8 @@
         "tags": [
           "therapists Statuses"
         ],
-        "summary": "Get Psychologist Statuses",
-        "description": "Получает все статусы психолога по его ID.",
+        "summary": "Получить статусы психолога",
+        "description": "Возвращает все периоды статусов психолога по ID его пользователя. Требуется право управления психологами или редактирования собственного профиля.",
         "operationId": "get_psychologist_statuses_therapists__user_id__statuses_get",
         "security": [
           {
@@ -5885,8 +5956,8 @@
         "tags": [
           "therapists Statuses"
         ],
-        "summary": "Delete Psychologist Status",
-        "description": "Удаляет статус психолога по его user_id психолога и ID статуса.",
+        "summary": "Удалить статус психолога",
+        "description": "Удаляет статус по status_id для психолога с указанным user_id. Требуется право управления психологами или редактирования собственного профиля.",
         "operationId": "delete_psychologist_status_therapists__user_id__statuses__status_id__delete",
         "security": [
           {
@@ -5981,8 +6052,8 @@
         "tags": [
           "therapists Statuses"
         ],
-        "summary": "Get Psychologist Current Status",
-        "description": "Получает текущий статус психолога по ID психолога",
+        "summary": "Получить текущий статус психолога",
+        "description": "Возвращает текущий статус психолога по ID его пользователя и сведения о периоде статуса. Если действующего статуса нет, возвращает available; авторизация не требуется.",
         "operationId": "get_psychologist_current_status_therapists__user_id__statuses_current_get",
         "parameters": [
           {
@@ -7013,7 +7084,8 @@
         "enum": [
           "awaiting",
           "done",
-          "cancelled"
+          "cancelled",
+          "no_show"
         ],
         "title": "AppointmentStatus"
       },
@@ -8292,6 +8364,19 @@
             ],
             "title": "Url"
           },
+          "estimated_duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Duration Minutes"
+          },
           "questions": {
             "items": {
               "$ref": "#/components/schemas/PsyTestQuestionInput"
@@ -8308,6 +8393,78 @@
           "type"
         ],
         "title": "PsyTestCreateRequest"
+      },
+      "PsyTestListItem": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image"
+          },
+          "type": {
+            "$ref": "#/components/schemas/TestType"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url"
+          },
+          "estimated_duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Duration Minutes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "questions_count": {
+            "type": "integer",
+            "title": "Questions Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "description",
+          "type",
+          "created_at",
+          "questions_count"
+        ],
+        "title": "PsyTestListItem"
       },
       "PsyTestQuestionInput": {
         "properties": {
@@ -8423,24 +8580,6 @@
         ],
         "title": "PsyTestQuestionResponse"
       },
-      "PsyTestQuestionsRequest": {
-        "properties": {
-          "questions": {
-            "items": {
-              "$ref": "#/components/schemas/PsyTestQuestionInput"
-            },
-            "type": "array",
-            "maxItems": 100,
-            "minItems": 1,
-            "title": "Questions"
-          }
-        },
-        "type": "object",
-        "required": [
-          "questions"
-        ],
-        "title": "PsyTestQuestionsRequest"
-      },
       "PsyTestResponse": {
         "properties": {
           "id": {
@@ -8480,6 +8619,17 @@
               }
             ],
             "title": "Url"
+          },
+          "estimated_duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Duration Minutes"
           },
           "created_at": {
             "type": "string",
@@ -8626,6 +8776,19 @@
               }
             ],
             "title": "Url"
+          },
+          "estimated_duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 2147483647.0,
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Estimated Duration Minutes"
           }
         },
         "type": "object",
@@ -8957,6 +9120,55 @@
           "sick"
         ],
         "title": "PsychologistStatusType"
+      },
+      "PsychologistUpdateRequest": {
+        "properties": {
+          "experience": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Experience",
+            "default": ""
+          },
+          "qualification": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Qualification",
+            "default": ""
+          },
+          "consult_areas": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Consult Areas",
+            "default": ""
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 256,
+            "title": "Description",
+            "default": ""
+          },
+          "office": {
+            "type": "string",
+            "maxLength": 128,
+            "title": "Office",
+            "default": ""
+          },
+          "education": {
+            "type": "string",
+            "maxLength": 127,
+            "title": "Education",
+            "default": ""
+          },
+          "short_description": {
+            "type": "string",
+            "maxLength": 2047,
+            "title": "Short Description",
+            "default": ""
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "PsychologistUpdateRequest"
       },
       "QuestionType": {
         "type": "string",
