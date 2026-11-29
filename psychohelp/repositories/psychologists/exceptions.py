@@ -19,3 +19,8 @@ class PsychologistAlreadyExistsException(Exception):
     def __init__(self, user_id):
         self.user_id = user_id
         super().__init__(f"Psychologist for user {user_id} already exists")
+
+
+class PsychologistHasAppointmentsException(Exception):
+    def __init__(self):
+        super().__init__("Нельзя удалить профиль психолога, пока с ним связаны записи на приём")

@@ -10,6 +10,11 @@ class PsychologistNotFoundException(Exception):
         super().__init__(f"Психолог с ID {psychologist_id} не найден")
 
 
+class SelfAppointmentException(PermissionError):
+    def __init__(self):
+        super().__init__("Нельзя записаться к самому себе")
+
+
 class VenueRequiredException(Exception):
     def __init__(self):
         super().__init__("Место для онлайн встречи не указано")

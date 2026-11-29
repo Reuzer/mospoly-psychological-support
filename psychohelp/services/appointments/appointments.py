@@ -24,6 +24,9 @@ from psychohelp.repositories.appointments import (
     reassign_appointment_to_psychologist as repo_reassign_appointment_to_psychologist,
     update_emergency_contact as repo_update_emergency_contact,
 )
+from psychohelp.repositories.psychologists.exceptions import (
+    PsychologistNotFoundException as PsychologistProfileNotFoundException,
+)
 from psychohelp.repositories.psychologists.psychologists import (
     check_psychologist_availability,
     get_psychologist_by_id,
@@ -37,13 +40,26 @@ from psychohelp.services.appointments import (
 )
 
 
-def _is_slot_conflict(error: IntegrityError) -> bool:
+_ACTIVE_SLOT_CONSTRAINT = "uq_appointments_psychologist_scheduled_active"
+
+
+def _constraint_name(error: IntegrityError) -> str | None:
     original_error = error.orig
     cause = getattr(original_error, "__cause__", None)
     constraint_name = getattr(original_error, "constraint_name", None)
     if constraint_name is None and cause is not None:
         constraint_name = getattr(cause, "constraint_name", None)
-    return constraint_name == "uq_appointments_psychologist_scheduled_active"
+    return constraint_name
+
+
+async def _ensure_psychologist_available(psychologist_id: UUID, scheduled_time: datetime) -> None:
+    try:
+        available = await check_psychologist_availability(psychologist_id, scheduled_time)
+    except PsychologistProfileNotFoundException as error:
+        raise exc.PsychologistNotFoundException(psychologist_id) from error
+
+    if not available:
+        raise exc.PsychologistUnavailableException(psychologist_id, scheduled_time)
 
 
 def _as_utc(
@@ -168,14 +184,10 @@ async def create_appointment(
             psychologist_id
         )
 
-    if not await check_psychologist_availability(
-        psychologist.id,
-        scheduled_time_utc,
-    ):
-        raise exc.PsychologistUnavailableException(
-            psychologist.id,
-            scheduled_time_utc,
-        )
+    if psychologist.user_id == patient_id:
+        raise exc.SelfAppointmentException()
+
+    await _ensure_psychologist_available(psychologist.id, scheduled_time_utc)
 
     if not await is_appointment_slot_available(
         psychologist.id,
@@ -209,7 +221,10 @@ async def create_appointment(
             comment=comment,
         )
     except IntegrityError as error:
-        if _is_slot_conflict(error):
+        constraint_name = _constraint_name(error)
+        if constraint_name == "appointments_psychologist_id_fkey":
+            raise exc.PsychologistNotFoundException(psychologist_id) from error
+        if constraint_name == _ACTIVE_SLOT_CONSTRAINT:
             raise exc.AppointmentSlotOccupiedException(
                 psychologist.id,
                 scheduled_time_utc,
@@ -363,14 +378,7 @@ async def request_appointment_reschedule(
             psychologist_user_id
         )
 
-    if not await check_psychologist_availability(
-        psychologist.id,
-        scheduled_time_utc,
-    ):
-        raise exc.PsychologistUnavailableException(
-            psychologist.id,
-            scheduled_time_utc,
-        )
+    await _ensure_psychologist_available(psychologist.id, scheduled_time_utc)
 
     if not await is_appointment_slot_available(
         psychologist.id,
@@ -417,7 +425,7 @@ async def confirm_appointment_reschedule(
             patient_user_id=patient_user_id,
         )
     except IntegrityError as error:
-        if _is_slot_conflict(error):
+        if _constraint_name(error) == _ACTIVE_SLOT_CONSTRAINT:
             raise exc.AppointmentSlotOccupiedException(None, None) from error
         raise
 

@@ -1,11 +1,12 @@
 from uuid import UUID
 
-from fastapi import HTTPException, APIRouter, Query, Request, Depends, status
+from fastapi import HTTPException, APIRouter, Query, Depends, status
 from starlette.status import (
     HTTP_201_CREATED,
     HTTP_400_BAD_REQUEST,
     HTTP_403_FORBIDDEN,
     HTTP_404_NOT_FOUND,
+    HTTP_409_CONFLICT,
     HTTP_500_INTERNAL_SERVER_ERROR,
 )
 
@@ -23,6 +24,7 @@ from psychohelp.repositories.psychologists.exceptions import (
     UserNotFoundForPsychologistException,
     PsychologistRoleNotFoundException,
     PsychologistAlreadyExistsException,
+    PsychologistHasAppointmentsException,
 )
 from psychohelp.schemas.psychologists import (
     PsychologistResponse, PsychologistCreateRequest, PsychologistUpdateRequest,
@@ -125,24 +127,21 @@ async def get_psychologists(
     ),
 )
 async def create_psychologist_endpoint(
-    request: Request,
     data: PsychologistCreateRequest,
     current_user: User = Depends(get_current_user),
 ) -> PsychologistResponse:
-    try:
-        role_codes = {role.code for role in current_user.roles}
-        is_manage_allowed = await user_has_permission(
-            current_user.id, PermissionCode.PSYCHOLOGISTS_MANAGE
+    is_own_profile = data.user_id == current_user.id and any(
+        role.code == RoleCode.PSYCHOLOGIST for role in current_user.roles
+    )
+    if not is_own_profile and not await user_has_permission(
+        current_user.id, PermissionCode.PSYCHOLOGISTS_MANAGE
+    ):
+        raise HTTPException(
+            status_code=HTTP_403_FORBIDDEN,
+            detail=f"Недостаточно прав: требуется {PermissionCode.PSYCHOLOGISTS_MANAGE.value}",
         )
-        is_psychologist = RoleCode.PSYCHOLOGIST in role_codes
 
-        if not is_manage_allowed:
-            if not is_psychologist or data.user_id != current_user.id:
-                raise HTTPException(
-                    status_code=HTTP_403_FORBIDDEN,
-                    detail=f"Недостаточно прав: требуется {PermissionCode.PSYCHOLOGISTS_MANAGE.value}",
-                )
-
+    try:
         psychologist_data = data.model_dump(exclude={"user_id"})
         psychologist = await create_psychologist(data.user_id, psychologist_data)
         logger.info(f"Psychologist created: {psychologist.id} for user {data.user_id}")
@@ -163,11 +162,11 @@ async def create_psychologist_endpoint(
 
 @router.delete(
     "/{psychologist_id}",
-    responses=error_responses(401, 403, 404),
+    responses=error_responses(401, 403, 404, 409),
     summary="Удалить профиль психолога",
     description=(
-        "Удаляет профиль психолога по его идентификатору и возвращает сообщение об удалении. "
-        "Требуется авторизация и право управления психологами."
+        "Удаляет профиль психолога по его идентификатору. Требуется право управления психологами. "
+        "При наличии связанных записей на приём возвращает 409."
     ),
 )
 @require_permission(PermissionCode.PSYCHOLOGISTS_MANAGE)
@@ -175,7 +174,10 @@ async def delete_psychologist_endpoint(
     psychologist_id: UUID,
     current_user: User = Depends(get_current_user),
 ) -> dict[str, str]:
-    deleted = await delete_psychologist(psychologist_id)
+    try:
+        deleted = await delete_psychologist(psychologist_id)
+    except PsychologistHasAppointmentsException as error:
+        raise HTTPException(status_code=HTTP_409_CONFLICT, detail=str(error)) from error
     if not deleted:
         logger.warning(f"Psychologist not found for deletion: {psychologist_id}")
         raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail="Psychologist not found")

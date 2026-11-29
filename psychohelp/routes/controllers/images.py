@@ -1,3 +1,4 @@
+import errno
 import os
 import re
 from pathlib import Path
@@ -129,20 +130,16 @@ async def get_dynamic_image(filename: str):
 
     try:
         file_path = (base_dir / safe_filename).resolve()
-    except (ValueError, RuntimeError) as e:
-        # Обработка null bytes и других недопустимых символов
-        raise HTTPException(status_code=400, detail="Недопустимые символы в имени файла")
-
-    # 5. Проверка, что итоговый путь находится внутри base_dir (защита от симлинков)
-    # Используем is_relative_to для Python 3.9+, для более старых версий нужен другой подход
-    try:
-        file_path.relative_to(base_dir)
-    except ValueError:
-        raise HTTPException(status_code=403, detail="Доступ запрещен")
-
-    # 6. Проверка существования файла
-    if not file_path.is_file():
-        raise HTTPException(status_code=404, detail="Файл не найден")
+        if not file_path.is_relative_to(base_dir):
+            raise HTTPException(status_code=403, detail="Доступ запрещен")
+        if not file_path.is_file():
+            raise HTTPException(status_code=404, detail="Файл не найден")
+    except (ValueError, RuntimeError) as error:
+        raise HTTPException(status_code=400, detail="Недопустимые символы в имени файла") from error
+    except OSError as error:
+        if error.errno != errno.ENAMETOOLONG:
+            raise
+        raise HTTPException(status_code=400, detail="Слишком длинное имя файла") from error
 
     # 7. Определение MIME типа
     media_type = guess_type(str(file_path))[0] or "application/octet-stream"

@@ -40,6 +40,14 @@ class TestImagesPathTraversal:
             r = client.get("/image/test.jpg")
             assert r.status_code == 200
             assert r.content == b"fake image content"
+
+    @pytest.mark.parametrize("length", [255, 256, 264])
+    def test_missing_image_with_long_filename_returns_client_error(self, test_image_dir, length):
+        filename = "a" * (length - len(".png")) + ".png"
+        with TestClient(app) as client:
+            response = client.get(f"/image/{filename}")
+
+        assert response.status_code in ({404} if length == 255 else {400, 404})
     
     def test_path_traversal_with_dots(self):
         """Тест: попытка path traversal с .. должна быть заблокирована"""

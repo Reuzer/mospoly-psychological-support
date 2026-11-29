@@ -258,6 +258,8 @@ async def reassign_appointment_to_psychologist(
             if appointment is None:
                 raise exc.AppointmentNotFoundException(appointment_id)
             _ensure_appointment_reassignable(appointment)
+            if appointment.patient_id == psychologist_user_id:
+                raise exc.SelfAppointmentException()
 
             psychologist_result = await session.execute(
                 select(Psychologist)

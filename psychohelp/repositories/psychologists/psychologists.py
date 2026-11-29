@@ -1,17 +1,20 @@
 from uuid import UUID
 
 from psychohelp.constants.rbac import RoleCode
-from sqlalchemy import select
+from sqlalchemy import exists, select
 from sqlalchemy.orm import joinedload, selectinload
 
 from psychohelp.config.config import get_async_db
+from psychohelp.models.appointments import Appointment
 from psychohelp.models.psychologists import Psychologist
 from psychohelp.models.users import User
 from psychohelp.models.roles import Role
 from psychohelp.repositories.psychologists.exceptions import (
     UserNotFoundForPsychologistException,
     PsychologistRoleNotFoundException,
+    PsychologistNotFoundException,
     PsychologistAlreadyExistsException,
+    PsychologistHasAppointmentsException,
 )
 
 
@@ -125,27 +128,27 @@ async def create_psychologist(user_id: UUID, psychologist_data: dict) -> Psychol
 
 
 async def delete_psychologist(psychologist_id: UUID) -> bool:
-    """
-    Удалить запись психолога и убрать роль 'psychologist' у пользователя
-    
-    Args:
-        psychologist_id: UUID психолога
-        
-    Returns:
-        bool: True если удалено, False если не найдено
-    """
+    """Удалить профиль без связанных приёмов и убрать роль психолога."""
     async with get_async_db() as session:
         async with session.begin():
             result = await session.execute(
                 select(Psychologist)
                 .options(selectinload(Psychologist.user).selectinload(User.roles))
                 .where(Psychologist.id == psychologist_id)
+                .with_for_update()
             )
             psychologist = result.scalar_one_or_none()
-            
+
             if psychologist is None:
                 return False
-            
+
+            # Блокировка профиля защищает проверку от добавления приёма до удаления.
+            has_appointments = await session.scalar(
+                select(exists().where(Appointment.psychologist_id == psychologist_id))
+            )
+            if has_appointments:
+                raise PsychologistHasAppointmentsException()
+
             user = psychologist.user
             
             psychologist_role = next(
@@ -156,7 +159,6 @@ async def delete_psychologist(psychologist_id: UUID) -> bool:
                 user.roles.remove(psychologist_role)
             
             await session.delete(psychologist)
-            await session.commit()
     
     return True
 
@@ -180,7 +182,7 @@ async def check_psychologist_availability(psychologist_id: UUID, scheduled_time)
         psychologist = result.scalar_one_or_none()
         
         if psychologist is None:
-            raise PsychologistRoleNotFoundException()
+            raise PsychologistNotFoundException(psychologist_id)
         
         for status in psychologist.statuses:
             if status.start_date <= scheduled_time <= status.end_date:

@@ -1,5 +1,6 @@
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
+from unittest.mock import AsyncMock
 from uuid import UUID, uuid4
 
 import httpx
@@ -9,12 +10,13 @@ from fastapi import HTTPException
 from starlette.requests import Request
 
 from psychohelp.config.config import config
-from psychohelp.constants.rbac import RoleCode
+from psychohelp.constants.rbac import PermissionCode, RoleCode
 from psychohelp.dependencies import auth as auth_dependencies
 from psychohelp.dependencies.auth import get_current_user
 from psychohelp.main import app
 from psychohelp.models.appointments import AppointmentStatus, AppointmentType
 from psychohelp.routes.controllers import appointments as appointments_controller
+from psychohelp.routes.controllers import therapists as therapists_controller
 from psychohelp.routes.controllers import users as users_controller
 from psychohelp.services.rbac import permissions as permissions_service
 from psychohelp.services.users import exceptions as users_exceptions
@@ -23,6 +25,15 @@ from psychohelp.services.users import exceptions as users_exceptions
 USER_ID = UUID("00000000-0000-0000-0000-000000000001")
 RESOURCE_ID = "00000000-0000-0000-0000-000000000002"
 FUTURE_TIME = "2030-01-01T10:00:00Z"
+THERAPIST_PROFILE = {
+    "experience": "1 год",
+    "qualification": "Психолог",
+    "consult_areas": "Стресс",
+    "description": "Описание",
+    "office": "101",
+    "education": "Высшее",
+    "short_description": "Описание",
+}
 
 
 PROTECTED_ENDPOINTS = [
@@ -72,16 +83,7 @@ PROTECTED_ENDPOINTS = [
     (
         "POST",
         "/therapists/",
-        {
-            "user_id": RESOURCE_ID,
-            "experience": "1 год",
-            "qualification": "Психолог",
-            "consult_areas": "Стресс",
-            "description": "Описание",
-            "office": "101",
-            "education": "Высшее",
-            "short_description": "Описание",
-        },
+        {"user_id": RESOURCE_ID, **THERAPIST_PROFILE},
     ),
     ("DELETE", f"/therapists/{RESOURCE_ID}", None),
     ("POST", "/articles/", {"slug": "article", "title": "Статья", "text": "Текст"}),
@@ -258,6 +260,40 @@ async def test_authenticated_user_without_permission_gets_403(monkeypatch):
         app.dependency_overrides.clear()
 
     assert response.status_code == 403
+
+
+@pytest.mark.parametrize(("role", "own_profile", "expected_status"), [
+    (RoleCode.PSYCHOLOGIST, True, 201),
+    (RoleCode.PSYCHOLOGIST, False, 403),
+    (RoleCode.USER, True, 403),
+    (RoleCode.ADMIN, False, 201),
+])
+async def test_therapist_creation_access(monkeypatch, role, own_profile, expected_status):
+    actor = SimpleNamespace(id=USER_ID, roles=[SimpleNamespace(code=role)])
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: actor)
+    has_permission = AsyncMock(return_value=role == RoleCode.ADMIN)
+    monkeypatch.setattr(therapists_controller, "user_has_permission", has_permission)
+    profile = SimpleNamespace(
+        id=uuid4(), photo=None, **THERAPIST_PROFILE,
+        user=SimpleNamespace(
+            first_name="Иван", middle_name=None, last_name="Иванов",
+            phone_number="+79991234567", avatar=None,
+        ),
+    )
+    create_profile = AsyncMock(return_value=profile)
+    monkeypatch.setattr(therapists_controller, "create_psychologist", create_profile)
+    target_id = actor.id if own_profile else UUID(RESOURCE_ID)
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        response = await client.post("/therapists/", json={"user_id": str(target_id), **THERAPIST_PROFILE})
+
+    assert response.status_code == expected_status
+    if role != RoleCode.PSYCHOLOGIST or not own_profile:
+        has_permission.assert_awaited_once_with(actor.id, PermissionCode.PSYCHOLOGISTS_MANAGE)
+    if expected_status == 201:
+        create_profile.assert_awaited_once_with(target_id, THERAPIST_PROFILE)
+    else:
+        create_profile.assert_not_awaited()
 
 
 @pytest.mark.asyncio
