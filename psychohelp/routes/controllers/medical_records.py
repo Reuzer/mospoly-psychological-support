@@ -1,6 +1,7 @@
+from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from starlette.status import HTTP_403_FORBIDDEN, HTTP_404_NOT_FOUND, HTTP_409_CONFLICT
 
 from psychohelp.constants.rbac import RoleCode
@@ -44,9 +45,14 @@ router = APIRouter(
 @router.get(
     "/", response_model=list[MedicalRecordPreview], responses=error_responses(401, 403),
 )
-async def get_medical_record_list() -> list[MedicalRecordPreview]:
+async def get_medical_record_list(
+    psychologist_id: Annotated[
+        UUID | None,
+        Query(description="ID профиля психолога. Оставляет медкарты пациентов, у которых он завершил хотя бы один приём."),
+    ] = None,
+) -> list[MedicalRecordPreview]:
     """Возвращает по одной карточке на пользователя с ролью обучающегося."""
-    return await service.get_medical_record_list()
+    return await service.get_medical_record_list(psychologist_id)
 
 
 @router.get(

@@ -28,7 +28,6 @@ from psychohelp.constants.rbac import (
 )
 from psychohelp.dependencies.auth import (
     get_current_user,
-    get_optional_user,
 )
 from psychohelp.models.users import User
 from psychohelp.schemas.appointments import (
@@ -37,6 +36,7 @@ from psychohelp.schemas.appointments import (
     AppointmentCreateRequest,
     AppointmentDoneRequest,
     AppointmentEmergencyContactRequest,
+    AppointmentReopenRequest,
     AppointmentRescheduleCancelRequest,
     AppointmentRescheduleRequestCreate,
     AppointmentRescheduleRequestResponse,
@@ -50,11 +50,13 @@ from psychohelp.services.appointments.appointments import (
     complete_appointment,
     confirm_appointment_reschedule,
     create_appointment as srv_create_appointment,
+    get_all_appointments,
     get_appointment_by_id,
     get_appointment_reschedule_requests,
     get_appointments_by_user_id,
     reassign_appointment_to_self,
     reject_appointment_reschedule,
+    reopen_appointment as srv_reopen_appointment,
     request_appointment_reschedule,
     update_emergency_contact,
 )
@@ -76,46 +78,25 @@ router = APIRouter(
     response_model=list[AppointmentBase],
     summary="Получить список записей на приём",
     description=(
-        "Возвращает страницу записей пользователя как пациента или психолога, от новых к старым. "
-        "Параметры skip и take задают смещение и размер страницы. Если user_id не указан, "
-        "возвращает записи текущего пользователя. Для просмотра записей другого пользователя "
-        "требуется административный доступ."
+        "Психологи и администраторы получают все записи независимо от user_id. "
+        "Остальные пользователи получают только собственные записи и могут передать только свой user_id. "
+        "Записи отсортированы от новых к старым. Параметры skip и take задают смещение и размер страницы."
     ),
 )
 async def get_appointments(
     user_id: UUID | None = None,
-    current_user: User = Depends(
-        get_optional_user
-    ),
+    current_user: User = Depends(get_current_user),
     skip: Annotated[int, Query(ge=0, description="Количество записей для пропуска")] = 0,
     take: Annotated[int, Query(gt=0, le=100, description="Количество записей для получения")] = 100,
 ) -> list[AppointmentBase]:
     """Возвращает страницу записей по убыванию времени приёма."""
-    if user_id is None:
-        if current_user is None:
-            raise HTTPException(
-                status_code=HTTP_401_UNAUTHORIZED,
-                detail="Пользователь не авторизован",
-            )
-
-        return await get_appointments_by_user_id(
-            current_user.id, skip=skip, take=take
-        )
-
-    if current_user is None:
-        raise HTTPException(
-            status_code=HTTP_401_UNAUTHORIZED,
-            detail="Пользователь не авторизован",
-        )
-
-    if (
-        current_user.id != user_id
-        and not getattr(
-            current_user,
-            "is_admin",
-            False,
-        )
+    if any(
+        role.code in (RoleCode.PSYCHOLOGIST, RoleCode.ADMIN)
+        for role in (current_user.roles or [])
     ):
+        return await get_all_appointments(skip=skip, take=take)
+
+    if user_id is not None and user_id != current_user.id:
         raise HTTPException(
             status_code=HTTP_403_FORBIDDEN,
             detail=(
@@ -125,7 +106,7 @@ async def get_appointments(
         )
 
     return await get_appointments_by_user_id(
-        user_id, skip=skip, take=take
+        current_user.id, skip=skip, take=take
     )
 
 
@@ -321,6 +302,46 @@ async def cancel_appointment(
             status_code=HTTP_400_BAD_REQUEST,
             detail=str(e),
         )
+
+
+@router.post(
+    "/{id}/reopen", responses=error_responses(400, 401, 403, 404, 409),
+    response_model=AppointmentBase,
+    summary="Переоткрыть запись после неявки",
+    description=(
+        "Назначенный психолог или администратор может перевести запись из no_show в awaiting "
+        "и назначить новое время в будущем. Прежнее напоминание очищается. "
+        "Если время занято или психолог недоступен, возвращается 409."
+    ),
+)
+async def reopen_appointment(
+    id: UUID,
+    request: AppointmentReopenRequest,
+    current_user: User = Depends(get_current_user),
+) -> AppointmentBase:
+    roles = {role.code for role in (current_user.roles or [])}
+    if not roles.intersection((RoleCode.PSYCHOLOGIST, RoleCode.ADMIN)):
+        raise HTTPException(
+            status_code=HTTP_403_FORBIDDEN,
+            detail="Переоткрыть запись может назначенный психолог или администратор",
+        )
+
+    try:
+        return await srv_reopen_appointment(
+            id, current_user.id, request.scheduled_time, is_admin=RoleCode.ADMIN in roles,
+        )
+    except exc.InvalidScheduledTimeException as error:
+        raise HTTPException(status_code=HTTP_400_BAD_REQUEST, detail=str(error)) from error
+    except PermissionError as error:
+        raise HTTPException(status_code=HTTP_403_FORBIDDEN, detail=str(error)) from error
+    except exc.AppointmentNotFoundException as error:
+        raise HTTPException(status_code=HTTP_404_NOT_FOUND, detail=str(error)) from error
+    except (
+        exc.AppointmentNotNoShowException,
+        exc.AppointmentSlotOccupiedException,
+        exc.PsychologistUnavailableException,
+    ) as error:
+        raise HTTPException(status_code=HTTP_409_CONFLICT, detail=str(error)) from error
 
 
 @router.post(

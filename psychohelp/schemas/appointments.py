@@ -103,6 +103,12 @@ class AppointmentCancelRequest(BaseModel):
     is_emergency: bool = False
 
 
+class AppointmentReopenRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    scheduled_time: datetime
+
+
 class AppointmentDoneRequest(BaseModel):
     patient_comment: Optional[str] = Field(None, min_length=1, max_length=2048)
     psychologist_comment: Optional[str] = Field(None, max_length=2048)

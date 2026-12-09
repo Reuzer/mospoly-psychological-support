@@ -7,7 +7,8 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from psychohelp.dependencies.auth import get_current_user, get_optional_user
+from psychohelp.constants.rbac import RoleCode
+from psychohelp.dependencies.auth import get_current_user
 from psychohelp.models.appointments import AppointmentStatus, AppointmentType
 from psychohelp.repositories import appointments as repository
 from psychohelp.routes.controllers import appointments as controller
@@ -15,13 +16,13 @@ from psychohelp.services.rbac import permissions
 
 
 def make_appointment():
-    def user():
+    def user(role: RoleCode):
         return SimpleNamespace(
             id=uuid4(), first_name="Анна", last_name="Иванова", phone_number="+79991234567",
-            email="anna@example.com",
+            email="anna@example.com", roles=[SimpleNamespace(code=role)],
         )
 
-    patient, psychologist_user = user(), user()
+    patient, psychologist_user = user(RoleCode.USER), user(RoleCode.PSYCHOLOGIST)
     psychologist = SimpleNamespace(
         id=uuid4(), user_id=psychologist_user.id, user=psychologist_user,
         experience="1", qualification="Психолог", consult_areas="Учёба", description="Описание",
@@ -62,7 +63,6 @@ def api(monkeypatch):
     app = FastAPI()
     app.include_router(controller.router)
     app.dependency_overrides[get_current_user] = lambda: state.actor
-    app.dependency_overrides[get_optional_user] = lambda: state.actor
     state.app = app
     return state
 

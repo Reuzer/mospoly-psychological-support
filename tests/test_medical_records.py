@@ -175,7 +175,7 @@ def test_alembic_has_one_head():
 def test_openapi_contract_and_authentication(application):
     schema = application.openapi()
     for path, method, codes in [
-        ("/medical-records/", "get", {"200", "401", "403"}),
+        ("/medical-records/", "get", {"200", "401", "403", "422"}),
         ("/medical-records/{user_id}", "get", {"200", "401", "403", "404", "422"}),
         ("/medical-records/{user_id}/note", "patch", {"200", "401", "403", "404", "409", "422"}),
     ]:

@@ -876,7 +876,7 @@
           "appointments"
         ],
         "summary": "Получить список записей на приём",
-        "description": "Возвращает страницу записей пользователя как пациента или психолога, от новых к старым. Параметры skip и take задают смещение и размер страницы. Если user_id не указан, возвращает записи текущего пользователя. Для просмотра записей другого пользователя требуется административный доступ.",
+        "description": "Психологи и администраторы получают все записи независимо от user_id. Остальные пользователи получают только собственные записи и могут передать только свой user_id. Записи отсортированы от новых к старым. Параметры skip и take задают смещение и размер страницы.",
         "operationId": "get_appointments_appointments__get",
         "security": [
           {
@@ -1359,6 +1359,130 @@
               "application/json": {
                 "example": {
                   "detail": "Недостаточно прав для выполнения операции"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/appointments/{id}/reopen": {
+      "post": {
+        "tags": [
+          "appointments"
+        ],
+        "summary": "Переоткрыть запись после неявки",
+        "description": "Назначенный психолог или администратор может перевести запись из no_show в awaiting и назначить новое время в будущем. Прежнее напоминание очищается. Если время занято или психолог недоступен, возвращается 409.",
+        "operationId": "reopen_appointment_appointments__id__reopen_post",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "title": "Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AppointmentReopenRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AppointmentBase"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Недопустимые условия операции",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Недопустимые условия операции"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Пользователь не авторизован или токен недействителен",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Пользователь не авторизован или токен недействителен"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Недостаточно прав для выполнения операции",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Недостаточно прав для выполнения операции"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Запрашиваемый объект не найден",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Запрашиваемый объект не найден"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт состояния или версии объекта",
+            "content": {
+              "application/json": {
+                "example": {
+                  "detail": "Конфликт состояния или версии объекта"
                 },
                 "schema": {
                   "$ref": "#/components/schemas/ErrorResponse"
@@ -6125,16 +6249,42 @@
         "summary": "Get Medical Record List",
         "description": "Возвращает по одной карточке на пользователя с ролью обучающегося.",
         "operationId": "get_medical_record_list_medical_records__get",
+        "security": [
+          {
+            "cookieAuth": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "psychologist_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "ID профиля психолога. Оставляет медкарты пациентов, у которых он завершил хотя бы один приём.",
+              "title": "Psychologist Id"
+            },
+            "description": "ID профиля психолога. Оставляет медкарты пациентов, у которых он завершил хотя бы один приём."
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {
+                  "type": "array",
                   "items": {
                     "$ref": "#/components/schemas/MedicalRecordPreview"
                   },
-                  "type": "array",
                   "title": "Response Get Medical Record List Medical Records  Get"
                 }
               }
@@ -6144,11 +6294,11 @@
             "description": "Пользователь не авторизован или токен недействителен",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
                 "example": {
                   "detail": "Пользователь не авторизован или токен недействителен"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
                 }
               }
             }
@@ -6157,21 +6307,26 @@
             "description": "Недостаточно прав для выполнения операции",
             "content": {
               "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorResponse"
-                },
                 "example": {
                   "detail": "Недостаточно прав для выполнения операции"
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
           }
-        },
-        "security": [
-          {
-            "cookieAuth": []
-          }
-        ]
+        }
       }
     },
     "/medical-records/{user_id}": {
@@ -6877,6 +7032,21 @@
           "emergency_contact"
         ],
         "title": "AppointmentEmergencyContactRequest"
+      },
+      "AppointmentReopenRequest": {
+        "properties": {
+          "scheduled_time": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Scheduled Time"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "scheduled_time"
+        ],
+        "title": "AppointmentReopenRequest"
       },
       "AppointmentRescheduleCancelRequest": {
         "properties": {

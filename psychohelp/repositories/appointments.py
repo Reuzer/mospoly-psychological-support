@@ -217,25 +217,75 @@ async def cancel_appointment_by_id(
 async def get_appointments_by_user_id(
     user_id: UUID, skip: int = 0, take: int = 100
 ) -> list[Appointment]:
-    async with get_async_db() as session:
-        query = (
-            select(Appointment)
-            .options( # Добавили selectinload
-                selectinload(Appointment.patient),
-                selectinload(Appointment.psychologist).selectinload(Psychologist.user)
-            )
-            .outerjoin(Psychologist, Appointment.psychologist_id == Psychologist.id)
-            .filter(
-                (Appointment.patient_id == user_id) | 
-                (Psychologist.user_id == user_id)
-            )
-            .order_by(Appointment.scheduled_time.desc(), Appointment.id.desc())
-            .offset(skip)
-            .limit(take)
+    return await _get_appointment_page(skip, take, user_id=user_id)
+
+
+async def get_all_appointments(skip: int = 0, take: int = 100) -> list[Appointment]:
+    return await _get_appointment_page(skip, take)
+
+
+async def _get_appointment_page(
+    skip: int, take: int, *, user_id: UUID | None = None,
+) -> list[Appointment]:
+    query = select(Appointment).options(
+        selectinload(Appointment.patient),
+        selectinload(Appointment.psychologist).selectinload(Psychologist.user),
+    )
+    if user_id is not None:
+        query = query.where(
+            (Appointment.patient_id == user_id)
+            | Appointment.psychologist.has(Psychologist.user_id == user_id)
         )
-        
+    query = (
+        query.order_by(Appointment.scheduled_time.desc(), Appointment.id.desc())
+        .offset(skip)
+        .limit(take)
+    )
+
+    async with get_async_db() as session:
         result = await session.execute(query)
         return list(result.scalars().all())
+
+
+async def reopen_appointment(
+    appointment_id: UUID, user_id: UUID, scheduled_time: datetime, *, is_admin: bool,
+) -> Appointment:
+    async with get_async_db() as session:
+        async with session.begin():
+            appointment = await session.scalar(
+                select(Appointment)
+                .options(
+                    selectinload(Appointment.patient),
+                    selectinload(Appointment.psychologist).selectinload(Psychologist.user),
+                )
+                .where(Appointment.id == appointment_id)
+                .with_for_update()
+            )
+            if appointment is None:
+                raise exc.AppointmentNotFoundException(appointment_id)
+            if not is_admin and appointment.psychologist.user_id != user_id:
+                raise PermissionError("Переоткрыть запись может назначенный психолог или администратор")
+            if appointment.status != AppointmentStatus.no_show:
+                raise exc.AppointmentNotNoShowException()
+
+            now = datetime.now(timezone.utc)
+            if scheduled_time <= now:
+                raise exc.InvalidScheduledTimeException(scheduled_time)
+
+            unavailable = select(PsychologistStatus.id).where(
+                PsychologistStatus.pid == appointment.psychologist.user_id,
+                PsychologistStatus.start_date <= scheduled_time,
+                PsychologistStatus.end_date >= scheduled_time,
+            ).exists()
+            if await session.scalar(select(unavailable)):
+                raise exc.PsychologistUnavailableException(appointment.psychologist_id, scheduled_time)
+
+            # Уникальный индекс активных записей защищает слот при конкурентном бронировании.
+            appointment.status = AppointmentStatus.awaiting
+            appointment.scheduled_time = scheduled_time
+            appointment.remind_time = None
+            appointment.last_change_time = now
+        return appointment
 
 
 async def reassign_appointment_to_psychologist(

@@ -59,6 +59,7 @@ PROTECTED_ENDPOINTS = [
         },
     ),
     ("GET", f"/appointments/{RESOURCE_ID}", None),
+    ("POST", f"/appointments/{RESOURCE_ID}/reopen", {"scheduled_time": FUTURE_TIME}),
     ("PUT", f"/appointments/{RESOURCE_ID}/cancel", {"cancel_reason": "Причина"}),
     ("GET", f"/appointments/{RESOURCE_ID}/reschedule-requests", None),
     (

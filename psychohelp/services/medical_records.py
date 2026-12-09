@@ -6,8 +6,8 @@ from psychohelp.schemas.medical_records import MedicalRecordPreview, MedicalReco
 from psychohelp.services.medical_record_exceptions import MedicalRecordNotFoundException
 
 
-async def get_medical_record_list() -> list[MedicalRecordPreview]:
-    users = await repo.get_medical_record_list()
+async def get_medical_record_list(psychologist_id: UUID | None = None) -> list[MedicalRecordPreview]:
+    users = await repo.get_medical_record_list(psychologist_id)
     return [
         MedicalRecordPreview(id=user.id, user=user, note=user.note)
         for user in users

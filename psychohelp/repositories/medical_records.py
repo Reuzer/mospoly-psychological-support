@@ -25,9 +25,18 @@ def _patient_query():
     )
 
 
-async def get_medical_record_list() -> list[User]:
+async def get_medical_record_list(psychologist_id: UUID | None = None) -> list[User]:
+    query = _patient_query()
+    if psychologist_id is not None:
+        completed_appointment = select(Appointment.id).where(
+            Appointment.patient_id == User.id,
+            Appointment.psychologist_id == psychologist_id,
+            Appointment.status == AppointmentStatus.done,
+        ).exists()
+        query = query.where(completed_appointment)
+
     async with get_async_db() as session:
-        result = await session.execute(_patient_query())
+        result = await session.execute(query)
         return list(result.scalars().all())
 
 

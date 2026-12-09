@@ -18,10 +18,12 @@ from psychohelp.repositories import (
 from psychohelp.repositories.appointments import (
     cancel_appointment_by_id as repo_cancel,
     create_appointment as repo_create_appointment,
+    get_all_appointments as repo_get_all_appointments,
     get_appointment_by_id as repo_get_appointment_by_id,
     get_appointments_by_user_id as repo_get_appointments_by_user_id,
     is_appointment_slot_available,
     reassign_appointment_to_psychologist as repo_reassign_appointment_to_psychologist,
+    reopen_appointment as repo_reopen_appointment,
     update_emergency_contact as repo_update_emergency_contact,
 )
 from psychohelp.repositories.psychologists.exceptions import (
@@ -245,6 +247,24 @@ async def get_appointments_by_user_id(
     return await repo_get_appointments_by_user_id(
         user_id, skip=skip, take=take
     )
+
+
+async def get_all_appointments(skip: int = 0, take: int = 100) -> list[Appointment]:
+    return await repo_get_all_appointments(skip=skip, take=take)
+
+
+async def reopen_appointment(
+    appointment_id: UUID, user_id: UUID, scheduled_time: datetime, *, is_admin: bool,
+) -> Appointment:
+    scheduled_time = _as_utc(scheduled_time)
+    try:
+        return await repo_reopen_appointment(
+            appointment_id, user_id, scheduled_time, is_admin=is_admin,
+        )
+    except IntegrityError as error:
+        if _constraint_name(error) == _ACTIVE_SLOT_CONSTRAINT:
+            raise exc.AppointmentSlotOccupiedException(None, scheduled_time) from error
+        raise
 
 
 async def reassign_appointment_to_self(

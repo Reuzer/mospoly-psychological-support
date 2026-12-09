@@ -161,8 +161,9 @@ async def test_appointments_use_time_id_and_include_all_completed(database, monk
             appointment(AppointmentStatus.awaiting, now),
             appointment(AppointmentStatus.awaiting, now + timedelta(days=2)),
             appointment(AppointmentStatus.cancelled, now + timedelta(minutes=1)),
-            appointment(AppointmentStatus.done, now, patient=db.another_patient),
+            appointment(AppointmentStatus.done, now, patient=db.another_patient, psychologist=db.psychologist_two),
             appointment(AppointmentStatus.awaiting, now + timedelta(minutes=1), patient=db.another_patient),
+            appointment(AppointmentStatus.no_show, now - timedelta(days=1), psychologist=db.psychologist_two),
         ])
         await session.commit()
 
@@ -173,6 +174,22 @@ async def test_appointments_use_time_id_and_include_all_completed(database, monk
     assert record.next_appointment.psychologist_comment == "Внутренний комментарий"
     assert record.completed_appointments[0].patient_comment == "Комментарий пациенту"
     assert "note" not in record.completed_appointments[0].patient.model_dump()
+
+    application = FastAPI()
+    application.include_router(medical_records.router)
+    application.dependency_overrides[get_current_user] = lambda: db.staff
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=application), base_url="http://test",
+    ) as client:
+        for psychologist_id, expected in (
+            (db.psychologist_one.id, [str(db.patient.id)]),
+            (db.psychologist_two.id, [str(db.another_patient.id)]),
+            (uuid4(), []),
+        ):
+            response = await client.get("/medical-records/", params={"psychologist_id": str(psychologist_id)})
+            assert response.status_code == 200, response.text
+            assert [card["id"] for card in response.json()] == expected
+
     async with db.sessions() as session:
         await session.execute(
             update(Appointment).where(

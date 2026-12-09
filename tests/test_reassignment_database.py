@@ -28,6 +28,7 @@ from psychohelp.models.appointment_reschedule_requests import (
     AppointmentRescheduleStatus,
 )
 from psychohelp.models.appointments import Appointment, AppointmentStatus, AppointmentType
+from psychohelp.models.psychologist_statuses import PsychologistStatus, PsychologistStatusType
 from psychohelp.models.psychologists import Psychologist
 from psychohelp.models.roles import Role, users_roles
 from psychohelp.models.users import User
@@ -240,11 +241,43 @@ async def test_booking_returns_404_when_profile_is_deleted_during_request(databa
         assert appointment_ids.all() == [database.appointment_id]
 
 
-async def test_appointment_no_show_expires_yesterday_and_its_pending_reschedule(database):
+async def test_appointment_list_is_global_for_staff_and_private_for_patient(database, monkeypatch):
+    async with database.sessions.begin() as session:
+        own = await session.get(Appointment, database.appointment_id)
+        other = Appointment(
+            patient_id=database.previous_user_id, psychologist_id=database.new_psychologist_id,
+            type=own.type, status=AppointmentStatus.done, scheduled_time=own.scheduled_time + timedelta(days=1),
+            last_change_time=own.last_change_time, venue=own.venue,
+        )
+        session.add(other)
+        await session.flush()
+        other_id = str(other.id)
+
+    actor = SimpleNamespace(id=database.new_user_id, roles=[SimpleNamespace(code=RoleCode.PSYCHOLOGIST)])
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: actor)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        for role in (RoleCode.PSYCHOLOGIST, RoleCode.ADMIN):
+            actor.roles = [SimpleNamespace(code=role)]
+            response = await client.get("/appointments/", params={"user_id": str(actor.id)})
+            assert response.status_code == 200
+            assert [item["id"] for item in response.json()] == [other_id, str(database.appointment_id)]
+            page = await client.get("/appointments/", params={"skip": 1, "take": 1})
+            assert [item["id"] for item in page.json()] == [str(database.appointment_id)]
+
+        actor.id = database.patient_id
+        actor.roles = [SimpleNamespace(code=RoleCode.USER)]
+        response = await client.get("/appointments/")
+        assert [item["id"] for item in response.json()] == [str(database.appointment_id)]
+        response = await client.get("/appointments/", params={"user_id": str(database.new_user_id)})
+        assert response.status_code == 403
+
+
+async def test_appointment_no_show_expires_yesterday_and_its_pending_reschedule(database, monkeypatch):
     midnight = datetime(2026, 10, 24, tzinfo=ZoneInfo("Europe/Moscow"))
     async with database.sessions.begin() as session:
         missed = await session.get(Appointment, database.appointment_id)
         missed.scheduled_time = midnight - timedelta(seconds=1)
+        missed.remind_time = midnight - timedelta(hours=1)
         today = Appointment(
             patient_id=missed.patient_id, psychologist_id=missed.psychologist_id,
             type=missed.type, status=AppointmentStatus.awaiting, scheduled_time=midnight,
@@ -266,3 +299,70 @@ async def test_appointment_no_show_expires_yesterday_and_its_pending_reschedule(
         assert today.status == AppointmentStatus.awaiting
         assert reschedule.status == AppointmentRescheduleStatus.rejected
         assert reschedule.responded_at == midnight
+
+    actor = SimpleNamespace(
+        id=database.previous_user_id, roles=[SimpleNamespace(code=RoleCode.PSYCHOLOGIST)],
+    )
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: actor)
+    scheduled_time = datetime.now(timezone.utc) + timedelta(days=1)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        url = f"/appointments/{database.appointment_id}/reopen"
+        payload = {"scheduled_time": scheduled_time.isoformat()}
+        response = await client.post(url, json=payload)
+        assert response.status_code == 200, response.text
+        updated = response.json()
+        assert updated["id"] == str(database.appointment_id)
+        assert updated["status"] == "awaiting"
+        assert datetime.fromisoformat(updated["scheduled_time"]) == scheduled_time
+        assert updated["remind_time"] is None
+        assert (await client.post(url, json=payload)).status_code == 409
+
+    async with database.sessions() as session:
+        missed = await session.get(Appointment, database.appointment_id)
+        reschedule = await session.get(AppointmentRescheduleRequest, database.request_id)
+        assert missed.status == AppointmentStatus.awaiting
+        assert missed.last_change_time > midnight
+        assert reschedule.status == AppointmentRescheduleStatus.rejected
+
+
+async def test_reopen_checks_access_and_keeps_missed_appointment_on_conflict(database, monkeypatch):
+    now = datetime.now(timezone.utc)
+    old_time = now - timedelta(days=1)
+    occupied_time = now + timedelta(days=1)
+    unavailable_time = now + timedelta(days=2)
+    async with database.sessions.begin() as session:
+        missed = await session.get(Appointment, database.appointment_id)
+        missed.status = AppointmentStatus.no_show
+        missed.scheduled_time = old_time
+        session.add_all([
+            Appointment(
+                patient_id=missed.patient_id, psychologist_id=missed.psychologist_id,
+                type=missed.type, status=AppointmentStatus.awaiting, scheduled_time=occupied_time,
+                last_change_time=now, venue=missed.venue,
+            ),
+            PsychologistStatus(
+                pid=database.previous_user_id, status=PsychologistStatusType.vacation,
+                start_date=unavailable_time - timedelta(hours=1), end_date=unavailable_time + timedelta(hours=1),
+            ),
+        ])
+
+    actor = SimpleNamespace(id=database.new_user_id, roles=[SimpleNamespace(code=RoleCode.PSYCHOLOGIST)])
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: actor)
+    url = f"/appointments/{database.appointment_id}/reopen"
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        assert (await client.post(url, json={"scheduled_time": occupied_time.isoformat()})).status_code == 403
+        actor.roles = [SimpleNamespace(code=RoleCode.USER)]
+        actor.id = database.patient_id
+        assert (await client.post(url, json={"scheduled_time": occupied_time.isoformat()})).status_code == 403
+        actor.roles = [SimpleNamespace(code=RoleCode.ADMIN)]
+        for scheduled_time, expected in ((old_time, 400), (occupied_time, 409), (unavailable_time, 409)):
+            response = await client.post(url, json={"scheduled_time": scheduled_time.isoformat()})
+            assert response.status_code == expected, response.text
+
+        async with database.sessions() as session:
+            missed = await session.get(Appointment, database.appointment_id)
+            assert missed.status == AppointmentStatus.no_show
+            assert missed.scheduled_time == old_time
+
+        response = await client.post(url, json={"scheduled_time": (now + timedelta(days=3)).isoformat()})
+        assert response.status_code == 200, response.text

@@ -45,6 +45,11 @@ class AppointmentNotActiveException(Exception):
         super().__init__("Экстренный контакт можно изменить только в активной записи")
 
 
+class AppointmentNotNoShowException(Exception):
+    def __init__(self):
+        super().__init__("Переоткрыть можно только запись со статусом no_show")
+
+
 class AppointmentAlreadyCancelledException(Exception):
     def __init__(self, appointment_id):
         self.appointment_id = appointment_id
