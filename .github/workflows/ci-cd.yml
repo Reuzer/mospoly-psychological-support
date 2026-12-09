@@ -36,8 +36,23 @@ jobs:
           docker build \
             -f Dockerfile.prod \
             -t psychohelp-backend:ci .
-      - name: Docker Inspect
-        run: docker image ls psychohelp-backend:ci     
+      - name: Docker Image check
+        run: docker image ls psychohelp-backend:ci
+      - run: |
+          docker run -d --name test -p 3000:3000 psychohelp-backend:ci
+          sleep 5
+          if [ "$(docker inspect -f '{{.State.Running}}' test)" !="true" ]; then
+            echo "Container is not running!"
+            docker logs test
+            exit 1
+          fi
+          docker logs test
+          docker stop test
+      - name: Clear
+        if: always()
+        run: |
+          docker rm -f test || true
+
 
 
   # ==========================================
