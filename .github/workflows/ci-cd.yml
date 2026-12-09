@@ -25,7 +25,7 @@ jobs:
   build:
     name: Build
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 3
 
     steps:
       - name: Checkout repository
@@ -36,6 +36,8 @@ jobs:
           docker build \
             -f Dockerfile.prod \
             -t psychohelp-backend:ci .
+      - name: Docker Inspect
+        run: docker image ls psychohelp-backend:ci     
 
 
   # ==========================================
