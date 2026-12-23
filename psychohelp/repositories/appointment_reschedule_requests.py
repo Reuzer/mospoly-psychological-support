@@ -97,19 +97,17 @@ async def create_reschedule_request(
 async def get_reschedule_requests_by_appointment(
     appointment_id: UUID,
     user_id: UUID,
+    *,
+    view_all: bool = False,
 ) -> list[AppointmentRescheduleRequest]:
     async with get_async_db() as session:
-        appointment_result = await session.execute(
-            select(Appointment)
-            .outerjoin(Psychologist, Appointment.psychologist_id == Psychologist.id)
-            .where(
-                Appointment.id == appointment_id,
-                (
-                    (Appointment.patient_id == user_id)
-                    | (Psychologist.user_id == user_id)
-                ),
+        appointment_query = select(Appointment).where(Appointment.id == appointment_id)
+        if not view_all:
+            appointment_query = appointment_query.where(
+                (Appointment.patient_id == user_id)
+                | Appointment.psychologist.has(Psychologist.user_id == user_id)
             )
-        )
+        appointment_result = await session.execute(appointment_query)
         if appointment_result.scalar_one_or_none() is None:
             raise ValueError("Встреча не найдена")
 

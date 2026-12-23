@@ -123,10 +123,13 @@ def _validate_appointment_time(
 async def get_appointment_by_id(
     appointment_id: UUID,
     user_id: UUID,
+    *,
+    view_all: bool = False,
 ) -> Appointment | None:
     return await repo_get_appointment_by_id(
         appointment_id,
         user_id,
+        view_all=view_all,
     )
 
 
@@ -426,11 +429,14 @@ async def request_appointment_reschedule(
 async def get_appointment_reschedule_requests(
     appointment_id: UUID,
     user_id: UUID,
+    *,
+    view_all: bool = False,
 ):
     return (
         await reschedule_repo.get_reschedule_requests_by_appointment(
             appointment_id=appointment_id,
             user_id=user_id,
+            view_all=view_all,
         )
     )
 

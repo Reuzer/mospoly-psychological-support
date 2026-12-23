@@ -37,20 +37,21 @@ def _ensure_appointment_reassignable(appointment: Appointment) -> None:
         raise ValueError("Нельзя переназначить запись, время которой уже наступило")
 
 
-async def get_appointment_by_id(appointment_id: UUID, user_id: UUID) -> Appointment | None:
-    """Получить запись по ID с проверкой прав доступа (пациент или психолог)"""
+async def get_appointment_by_id(
+    appointment_id: UUID, user_id: UUID, *, view_all: bool = False,
+) -> Appointment | None:
+    """Получить запись по ID, ограничивая доступ участниками приёма по умолчанию."""
     async with get_async_db() as session:
         query = select(Appointment).options(
             selectinload(Appointment.patient),
             selectinload(Appointment.psychologist).selectinload(Psychologist.user)
-        ).filter(
-            Appointment.id == appointment_id,
-            (
-                (Appointment.patient_id == user_id) | 
+        ).where(Appointment.id == appointment_id)
+        if not view_all:
+            query = query.where(
+                (Appointment.patient_id == user_id) |
                 Appointment.psychologist.has(Psychologist.user_id == user_id)
             )
-        )
-        
+
         result = await session.execute(query)
         return result.scalar_one_or_none()
 

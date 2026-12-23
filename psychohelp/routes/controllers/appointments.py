@@ -60,6 +60,7 @@ from psychohelp.services.appointments.appointments import (
     request_appointment_reschedule,
     update_emergency_contact,
 )
+from psychohelp.services.rbac import permissions
 from psychohelp.services.rbac.permissions import (
     require_permission,
 )
@@ -71,6 +72,24 @@ router = APIRouter(
     prefix="/appointments",
     tags=["appointments"],
 )
+
+
+def _can_view_all_appointments(user: User) -> bool:
+    return any(
+        role.code in (RoleCode.PSYCHOLOGIST, RoleCode.ADMIN)
+        for role in (user.roles or [])
+    )
+
+
+async def _appointment_view_all(user: User) -> bool:
+    if _can_view_all_appointments(user):
+        return True
+    if not await permissions.user_has_permission(user.id, PermissionCode.APPOINTMENTS_VIEW_OWN):
+        raise HTTPException(
+            status_code=HTTP_403_FORBIDDEN,
+            detail=f"Недостаточно прав: требуется {PermissionCode.APPOINTMENTS_VIEW_OWN.value}",
+        )
+    return False
 
 
 @router.get(
@@ -90,10 +109,7 @@ async def get_appointments(
     take: Annotated[int, Query(gt=0, le=100, description="Количество записей для получения")] = 100,
 ) -> list[AppointmentBase]:
     """Возвращает страницу записей по убыванию времени приёма."""
-    if any(
-        role.code in (RoleCode.PSYCHOLOGIST, RoleCode.ADMIN)
-        for role in (current_user.roles or [])
-    ):
+    if _can_view_all_appointments(current_user):
         return await get_all_appointments(skip=skip, take=take)
 
     if user_id is not None and user_id != current_user.id:
@@ -209,12 +225,10 @@ async def create_appointment(
     response_model=AppointmentBase,
     summary="Получить запись на приём по ID",
     description=(
-        "Возвращает данные записи на приём, включая пациента и психолога. Доступна участнику "
-        "приёма с правом просмотра собственных записей."
+        "Возвращает данные записи на приём, включая пациента и психолога. Психологи и "
+        "администраторы могут просматривать любые записи. Остальным пользователям доступны "
+        "только собственные записи при наличии права их просмотра."
     ),
-)
-@require_permission(
-    PermissionCode.APPOINTMENTS_VIEW_OWN
 )
 async def get_appointment(
     id: UUID,
@@ -222,9 +236,11 @@ async def get_appointment(
         get_current_user
     ),
 ) -> AppointmentBase:
+    view_all = await _appointment_view_all(current_user)
     appointment = await get_appointment_by_id(
         id,
         current_user.id,
+        view_all=view_all,
     )
 
     if appointment is None:
@@ -412,12 +428,10 @@ async def reassign_appointment(
     ],
     summary="Получить историю запросов переноса",
     description=(
-        "Возвращает запросы переноса указанной записи от новых к старым. Доступно участнику "
-        "приёма с правом просмотра собственных записей."
+        "Возвращает запросы переноса указанной записи от новых к старым. Психологи и "
+        "администраторы могут просматривать историю любых записей. Остальным пользователям "
+        "доступна история только собственных записей при наличии права их просмотра."
     ),
-)
-@require_permission(
-    PermissionCode.APPOINTMENTS_VIEW_OWN
 )
 async def get_reschedule_requests(
     id: UUID,
@@ -427,11 +441,13 @@ async def get_reschedule_requests(
 ) -> list[
     AppointmentRescheduleRequestResponse
 ]:
+    view_all = await _appointment_view_all(current_user)
     try:
         return (
             await get_appointment_reschedule_requests(
                 id,
                 current_user.id,
+                view_all=view_all,
             )
         )
 

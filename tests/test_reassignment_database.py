@@ -32,6 +32,7 @@ from psychohelp.models.psychologist_statuses import PsychologistStatus, Psycholo
 from psychohelp.models.psychologists import Psychologist
 from psychohelp.models.roles import Role, users_roles
 from psychohelp.models.users import User
+from psychohelp.repositories import appointment_reschedule_requests as reschedule_repo
 from psychohelp.repositories import appointments as appointments_repo
 from psychohelp.repositories.psychologists import psychologists as psychologists_repo
 from psychohelp.services.appointments import appointments as appointments_service
@@ -63,6 +64,7 @@ async def database(monkeypatch):
             yield session
 
     monkeypatch.setattr(appointments_repo, "get_async_db", get_db)
+    monkeypatch.setattr(reschedule_repo, "get_async_db", get_db)
     monkeypatch.setattr(psychologists_repo, "get_async_db", get_db)
 
     try:
@@ -270,6 +272,40 @@ async def test_appointment_list_is_global_for_staff_and_private_for_patient(data
         assert [item["id"] for item in response.json()] == [str(database.appointment_id)]
         response = await client.get("/appointments/", params={"user_id": str(database.new_user_id)})
         assert response.status_code == 403
+
+
+async def test_appointment_details_and_reschedule_history_access(database, monkeypatch):
+    actor = SimpleNamespace(id=database.new_user_id, roles=[])
+    monkeypatch.setitem(app.dependency_overrides, get_current_user, lambda: actor)
+    has_permission = AsyncMock(return_value=False)
+    monkeypatch.setattr(permissions, "user_has_permission", has_permission)
+    appointment_url = f"/appointments/{database.appointment_id}"
+    missing_url = f"/appointments/{uuid4()}"
+
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as client:
+        for role in (RoleCode.PSYCHOLOGIST, RoleCode.ADMIN):
+            actor.roles = [SimpleNamespace(code=role)]
+            details = await client.get(appointment_url)
+            assert details.status_code == 200
+            assert details.json()["id"] == str(database.appointment_id)
+            history = await client.get(f"{appointment_url}/reschedule-requests")
+            assert history.status_code == 200
+            assert [item["id"] for item in history.json()] == [str(database.request_id)]
+            assert (await client.get(missing_url)).status_code == 404
+            assert (await client.get(f"{missing_url}/reschedule-requests")).status_code == 404
+
+        has_permission.return_value = True
+        actor.roles = [SimpleNamespace(code=RoleCode.USER)]
+        assert (await client.get(appointment_url)).status_code == 404
+        assert (await client.get(f"{appointment_url}/reschedule-requests")).status_code == 404
+
+        actor.id = database.patient_id
+        assert (await client.get(appointment_url)).status_code == 200
+        assert (await client.get(f"{appointment_url}/reschedule-requests")).status_code == 200
+
+        has_permission.return_value = False
+        assert (await client.get(appointment_url)).status_code == 403
+        assert (await client.get(f"{appointment_url}/reschedule-requests")).status_code == 403
 
 
 async def test_appointment_no_show_expires_yesterday_and_its_pending_reschedule(database, monkeypatch):
