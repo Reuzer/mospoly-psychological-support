@@ -90,6 +90,12 @@ jobs:
         with:
           enable-cache: true
 
+      # Pillow временно собирается из исходников с исправлением CVE-2026-137940.
+      - name: Install Pillow build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libjpeg-dev libwebp-dev zlib1g-dev
+
       - name: Install dependencies
         run: uv sync --frozen --extra dev
 
@@ -123,25 +129,23 @@ jobs:
       - name: Bandit (SAST)
         run: uvx bandit -r psychohelp -ll
 
-      # Экспортируем production dependencies из uv.lock.
-      # Optional extra dev по умолчанию не включается.
+      # PEP 751 сохраняет имя и версию пакетов, установленных по прямым ссылкам.
       - name: Export production dependencies
         run: |
           uv export \
-            --frozen \
-            --no-hashes \
+            --locked \
+            --format pylock.toml \
             --no-emit-project \
-            -o requirements.txt
+            --output-file pylock.toml \
+            --quiet
 
-      # Проверяем зависимости без повторного разрешения версий.
-      # uv.lock уже содержит зафиксированные версии
-      # прямых и транзитивных зависимостей.
+      # OSV проверяет в том числе версии, которые ещё не опубликованы в PyPI.
       - name: Dependency audit (pip-audit)
         run: |
           uvx pip-audit \
-            --disable-pip \
-            --no-deps \
-            -r requirements.txt
+            --locked \
+            --strict \
+            --vulnerability-service osv .
 
 
   # ======================================

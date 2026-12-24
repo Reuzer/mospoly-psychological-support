@@ -1,13 +1,17 @@
 # Продакшен-образ для стендов. Локальная разработка по-прежнему использует Dockerfile.
 FROM python:3.13-slim AS builder
 
-COPY --from=ghcr.io/astral-sh/uv:0.5.11 /uv /usr/local/bin/uv
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /usr/local/bin/uv
 
 ENV UV_COMPILE_BYTECODE=1 \
     UV_LINK_MODE=copy \
     UV_PYTHON_DOWNLOADS=never
 
 WORKDIR /app
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev libjpeg-dev libwebp-dev zlib1g-dev \
+    && rm -rf /var/lib/apt/lists/*
 
 # Сначала только манифесты - слой с зависимостями переиспользуется,
 # пока не меняются pyproject.toml / uv.lock
@@ -19,6 +23,11 @@ RUN uv sync --frozen --no-dev
 
 
 FROM python:3.13-slim
+
+# The Pillow build links to the system JPEG, WebP and zlib libraries.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends libjpeg62-turbo libwebp7 libwebpdemux2 libwebpmux3 zlib1g \
+    && rm -rf /var/lib/apt/lists/*
 
 # Пользователь без root: контейнер пишет только в /srv/images
 RUN useradd --create-home --uid 1000 app \

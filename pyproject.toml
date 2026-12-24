@@ -27,7 +27,8 @@ dependencies = [
     "psycopg2-binary>=2.9.10",
     "slowapi>=0.1.9",
     "python-multipart<0.0.32",
-    "pillow>=13.0.0,<14"
+    # CVE-2026-137940: use the upstream fix until a patched PyPI release is available.
+    "pillow @ https://github.com/python-pillow/Pillow/archive/f1d7ae17507a9131ee5f7599dd045a6ef4d40e08.tar.gz"
 ]
 
 [project.optional-dependencies]
@@ -38,6 +39,9 @@ dev = [
 
 [project.gui-scripts]
 psychohelp = "psychohelp:main.main"
+
+[tool.hatch.metadata]
+allow-direct-references = true
 
 [tool.hatch.build.targets.wheel]
 packages = [
